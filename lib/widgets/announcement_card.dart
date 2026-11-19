@@ -49,7 +49,7 @@ class AnnouncementCard extends StatelessWidget {
               // Top row: type tag + capacity
               Row(
                 children: [
-                  _TypeTag(type: a.type),
+                  AnnouncementTypeTag(type: a.type),
                   const Spacer(),
                   Text(
                     '${a.joinedCount}/${a.capacity} joined',
@@ -94,13 +94,24 @@ class AnnouncementCard extends StatelessWidget {
               ],
               const SizedBox(height: AppSpacing.sm),
 
-              // Creator with network image avatar
               Row(
                 children: [
                   CircleAvatar(
                     radius: 12,
                     backgroundColor: colors.surfaceContainerHighest,
-                    backgroundImage: NetworkImage(a.creatorPhotoUrl),
+                    child: ClipOval(
+                      child: Image.network(
+                        a.creatorPhotoUrl,
+                        width: 24,
+                        height: 24,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          Icons.person_outline,
+                          size: 16,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -121,9 +132,9 @@ class AnnouncementCard extends StatelessWidget {
   }
 }
 
-class _TypeTag extends StatelessWidget {
+class AnnouncementTypeTag extends StatelessWidget {
   final AnnouncementType type;
-  const _TypeTag({required this.type});
+  const AnnouncementTypeTag({required this.type});
 
   @override
   Widget build(BuildContext context) {
