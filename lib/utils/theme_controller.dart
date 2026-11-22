@@ -20,7 +20,7 @@ class ThemeController {
         seedColor: AppColors.primary,
         brightness: brightness,
       ),
-      // fontFamily: 'Poppins', // custom font: enable after adding it to pubspec.yaml
+      fontFamily: 'Poppins',
     );
   }
 }
