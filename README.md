@@ -6,20 +6,11 @@ CS310 Mobile Application Development · Sabancı University · Group 36
 
 CoSUtudy brings campus study sessions and course project announcements into one place. Students can search by course code, filter by announcement type, view details, and find others to work with.
 
-[Design in Figma](https://www.figma.com/design/TpMqaWalOgwPitaN44QkOc/CS310?node-id=0-1) · [Development branches](https://github.com/mahmutoztuncer/cs310-mobile-project/branches) · [Contribution workflow](CONTRIBUTING.md)
+[Design in Figma](https://www.figma.com/design/TpMqaWalOgwPitaN44QkOc/CS310?node-id=0-1) · [Contribution workflow](CONTRIBUTING.md)
 
 ## Current development
 
-**Step 2 — Flutter UI and navigation.** Implementation is progressing on feature branches. As of 18 November 2026, `main` contains the project documentation. The Flutter application is available on the branches below.
-
-| Branch | Available work |
-| --- | --- |
-| [`feat/project-setup`](https://github.com/mahmutoztuncer/cs310-mobile-project/tree/feat/project-setup) | Flutter Android/iOS scaffold, announcement model and sample data, shared styling, named routes, bottom navigation, and screen placeholders |
-| [`feat/home`](https://github.com/mahmutoztuncer/cs310-mobile-project/tree/feat/home) | Home list, course-code search, announcement-type filters, reusable announcement cards, and light/dark theme toggle |
-| [`feat/create-announcement`](https://github.com/mahmutoztuncer/cs310-mobile-project/tree/feat/create-announcement) | Announcement form, input validation, type selection, date/time fields, and creation using in-memory sample data |
-| [`feat/gence-auth-profile`](https://github.com/mahmutoztuncer/cs310-mobile-project/tree/feat/gence-auth-profile) | Login, Sign Up, Profile, account validation, password visibility, profile activity navigation, and account-flow tests, built on the Home branch |
-
-The account screens demonstrate validation and navigation with in-memory demo data. Firebase Authentication and Cloud Firestore are planned for backend integration. The Details and My Announcements screens remain placeholders in the inspected account branch. Feature work is integrated through pull requests.
+**Step 2 — Flutter UI and navigation.** All Step 2 screens are implemented and merged into `main`: Log In, Sign Up, Home, Announcement Details, Create Announcement, My Announcements and Profile, with named routes, bottom navigation, shared styling, the custom Poppins font and a light/dark theme toggle. The screens use in-memory demo data; Firebase Authentication and Cloud Firestore are planned for backend integration in a later step.
 
 ## App experience
 
@@ -32,44 +23,43 @@ The account screens demonstrate validation and navigation with in-memory demo da
 | My Announcements | View created and joined announcements and manage owned posts |
 | Profile | View account information and access announcement activity |
 
-Study sessions also include a meeting location, date, and time. The intended participation flow supports direct joining and leaving, capacity limits, and closing or deleting owned announcements. These flows describe the application scope, with implementation status shown in the branch table above.
+Study sessions also include a meeting location, date, and time. The intended participation flow supports direct joining and leaving, capacity limits, and closing or deleting owned announcements.
 
 ## Run the Flutter UI
 
-The commands below check out the account/profile branch so the app opens at Log In. This branch also contains the Home UI. To inspect the creation form implementation, switch to `feat/create-announcement`.
-
 ### Requirements
 
-- Flutter SDK whose bundled Dart version satisfies `^3.13.5`, as declared in the application branches' `pubspec.yaml`.
+- **Flutter 3.47.7** (stable channel) with **Dart 3.13.5**. This is the version the team used to build and test the app.
 - Android Studio or Xcode with an emulator/simulator, or a connected supported device. Building for iOS requires macOS and Xcode.
 - Git.
 
+### Steps
+
 ```bash
-git clone --branch feat/gence-auth-profile https://github.com/mahmutoztuncer/cs310-mobile-project.git
+git clone https://github.com/mahmutoztuncer/cs310-mobile-project.git
 cd cs310-mobile-project
-flutter --version
-flutter doctor
+flutter --version   # should report Flutter 3.47.7
 flutter pub get
 flutter devices
 flutter run
 ```
 
-At the demo login screen, enter an email ending in `@sabanciuniv.edu` and a non-empty password. Login validates the fields and opens the main navigation. Sign Up additionally validates a full name, a numeric student ID, a password of at least six characters, and password confirmation. Demo account data resets when the app restarts.
+The app opens at the Log In screen. Enter an email ending in `@sabanciuniv.edu` and a non-empty password. Login validates the fields and opens the main navigation. Sign Up additionally validates a full name, a numeric student ID, a password of at least six characters, and password confirmation. Demo account data resets when the app restarts.
 
 ### Check changes
 
-Run these commands from a Flutter branch after installing dependencies.
+Run these commands from the project root after installing dependencies.
 
 ```bash
 flutter analyze
 flutter test
 ```
 
-The account branch includes tests for form validation, login navigation, sign-up/profile/logout flow, and a narrow dark layout.
+The tests cover form validation, login navigation, sign-up/profile/logout flow, and a narrow dark layout.
 
 ## Code organization
 
-The Flutter branches use the following structure. Individual branches add the screens, widgets, and tests they implement.
+The Flutter app uses the following structure.
 
 ```text
 lib/
@@ -79,6 +69,7 @@ lib/
   screens/           App screens and bottom-navigation shell
   utils/             Shared colors, text styles, spacing, and helpers
   widgets/           Reusable UI components
+fonts/               Poppins font files (custom app font)
 test/                Flutter tests
 android/             Android project
 ios/                 iOS project
@@ -108,4 +99,4 @@ Implementation will need to handle simultaneous joins, duplicate participation, 
 - [Step 1 project plan and checklist](PROJECT_PLAN.md)
 - [Contribution and pull request workflow](CONTRIBUTING.md)
 
-The project plan records the earlier proposal stage. The development section of this README tracks the current branch-based UI work.
+The project plan records the earlier proposal stage.
