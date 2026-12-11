@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "353318069437",
+    "project_id": "cosutudy-e9bc8",
+    "storage_bucket": "cosutudy-e9bc8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:353318069437:android:df0b3e17d75e81c085c3d4",
+        "android_client_info": {
+          "package_name": "edu.sabanciuniv.cosutudy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzznfXs9p1y0TQ9zx1S2svuRcXLvyXAYk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
