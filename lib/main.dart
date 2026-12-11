@@ -1,10 +1,31 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'firebase_options.dart';
+import 'providers/announcement_provider.dart';
+import 'providers/theme_provider.dart';
 import 'routes.dart';
-import 'utils/theme_controller.dart';
 
-void main() {
-  runApp(const CoSUtudyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  final prefs = await SharedPreferences.getInstance();
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+        // Created lazily: starts listening to Firestore the first time
+        // a screen (Home) reads it, i.e. after login.
+        ChangeNotifierProvider(create: (_) => AnnouncementProvider()),
+      ],
+      child: const CoSUtudyApp(),
+    ),
+  );
 }
 
 class CoSUtudyApp extends StatelessWidget {
@@ -13,19 +34,16 @@ class CoSUtudyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Rebuilds MaterialApp whenever the user switches between light and dark mode.
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: ThemeController.mode,
-      builder: (context, mode, _) {
-        return MaterialApp(
-          title: 'CoSUtudy',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeController.buildTheme(Brightness.light),
-          darkTheme: ThemeController.buildTheme(Brightness.dark),
-          themeMode: mode,
-          initialRoute: AppRoutes.login,
-          routes: AppRoutes.routes,
-        );
-      },
+    final themeMode = context.watch<ThemeProvider>().mode;
+
+    return MaterialApp(
+      title: 'CoSUtudy',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeProvider.buildTheme(Brightness.light),
+      darkTheme: ThemeProvider.buildTheme(Brightness.dark),
+      themeMode: themeMode,
+      initialRoute: AppRoutes.login,
+      routes: AppRoutes.routes,
     );
   }
 }
