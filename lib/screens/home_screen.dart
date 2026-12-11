@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
+import '../providers/announcement_provider.dart';
+import '../providers/theme_provider.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
-import '../utils/theme_controller.dart';
 import '../widgets/announcement_card.dart';
 
-/// Home: lists all open announcements, with search by course code
-/// and filtering by type. Tap a card -> Details, tap + -> Create.
+/// Home: lists all announcements from Firestore (through
+/// AnnouncementProvider), with search by course code and filtering by type.
+/// Tap a card -> Details, tap + -> Create.
+///
+/// The search text and selected filter are local to this screen, so they
+/// stay in setState; the announcement list itself is shared app state.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -26,9 +32,9 @@ class _HomeScreenState extends State<HomeScreen> {
     'Project Team': AnnouncementType.projectTeam,
   };
 
-  List<Announcement> get _filtered {
+  List<Announcement> _filter(List<Announcement> all) {
     final q = _query.trim().toLowerCase();
-    return sampleAnnouncements.where((a) {
+    return all.where((a) {
       final matchesType = _selectedType == null || a.type == _selectedType;
       final matchesQuery = q.isEmpty || a.courseCode.toLowerCase().contains(q);
       return matchesType && matchesQuery;
@@ -43,7 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _filtered;
+    final provider = context.watch<AnnouncementProvider>();
+    final theme = context.watch<ThemeProvider>();
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -54,11 +61,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: ThemeController.isDark ? 'Light mode' : 'Dark mode',
-            icon: Icon(ThemeController.isDark
+            tooltip: theme.isDark ? 'Light mode' : 'Dark mode',
+            icon: Icon(theme.isDark
                 ? Icons.light_mode_outlined
                 : Icons.dark_mode_outlined),
-            onPressed: ThemeController.toggle,
+            onPressed: theme.toggle,
           ),
         ],
       ),
@@ -125,42 +132,100 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
-          // Announcement list
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      'No announcements found',
-                      style: AppTextStyles.body
-                          .copyWith(color: colors.onSurfaceVariant),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 80), // room for FAB
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final a = items[index];
-                      return AnnouncementCard(
-                        key: ValueKey(a.id),
-                        announcement: a,
-                        onTap: () => Navigator.pushNamed(
-                          context,
-                          '/details',
-                          arguments: a,
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _buildList(provider)),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: colors.primary,
-        onPressed: () => Navigator.pushNamed(context, '/create').then((_) {
-          // Refresh the list after returning from Create Announcement.
-          if (mounted) setState(() {});
-        }),
+        // No manual refresh needed: the provider updates the list
+        // as soon as the new announcement is saved in Firestore.
+        onPressed: () => Navigator.pushNamed(context, '/create'),
         child: Icon(Icons.add, color: colors.onPrimary),
+      ),
+    );
+  }
+
+  Widget _buildList(AnnouncementProvider provider) {
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (provider.error != null) {
+      return _Message(
+        icon: Icons.cloud_off_outlined,
+        text: provider.error!,
+        actionLabel: 'Try again',
+        onAction: provider.listen,
+      );
+    }
+
+    final items = _filter(provider.announcements);
+    if (items.isEmpty) {
+      final noData = provider.announcements.isEmpty;
+      return _Message(
+        icon: noData ? Icons.inbox_outlined : Icons.search_off,
+        text: noData
+            ? 'No announcements yet.\nTap + to create the first one.'
+            : 'No announcements match your search.',
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 80), // room for FAB
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final a = items[index];
+        return AnnouncementCard(
+          key: ValueKey(a.id),
+          announcement: a,
+          onTap: () => Navigator.pushNamed(
+            context,
+            '/details',
+            arguments: a,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Centered icon + message, with an optional button (used for the
+/// empty and error states).
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: colors.onSurfaceVariant),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body.copyWith(color: colors.onSurfaceVariant),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+            ],
+          ],
+        ),
       ),
     );
   }
