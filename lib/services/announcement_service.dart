@@ -25,4 +25,20 @@ class AnnouncementService {
             .map((doc) => Announcement.fromMap(doc.id, doc.data()))
             .toList());
   }
+
+  /// Adds a new document; Firestore generates the id.
+  Future<void> createAnnouncement(Announcement announcement) =>
+      _collection.add(announcement.toMap());
+
+  /// Updates only the fields the form can edit, so participants,
+  /// owner and creation time stay as they are.
+  Future<void> updateAnnouncement(Announcement announcement) {
+    final data = announcement.toMap()
+      ..remove('participantIds')
+      ..remove('creatorId')
+      ..remove('creatorName')
+      ..remove('creatorPhotoUrl')
+      ..remove('createdAt');
+    return _collection.doc(announcement.id).update(data);
+  }
 }
