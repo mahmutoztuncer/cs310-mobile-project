@@ -56,6 +56,11 @@ class AnnouncementProvider extends ChangeNotifier {
       },
     );
   }
+  Future<void> createAnnouncement(Announcement announcement) =>
+      _service.createAnnouncement(announcement);
+
+  Future<void> updateAnnouncement(Announcement announcement) =>
+      _service.updateAnnouncement(announcement);
 
   @override
   void dispose() {
