@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cosutudy/main.dart';
 import 'package:cosutudy/screens/account_widgets.dart';
-import 'package:cosutudy/utils/theme_controller.dart';
+import 'package:cosutudy/providers/theme_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     DemoAccount.reset();
-    ThemeController.mode.value = ThemeMode.light;
+    SharedPreferences.setMockInitialValues({});
   });
 
   test('University email, student ID and password validation', () {
@@ -30,7 +32,7 @@ void main() {
   testWidgets('Login rejects empty form and allows demo navigation', (
     tester,
   ) async {
-    await tester.pumpWidget(const CoSUtudyApp());
+    await tester.pumpWidget(await _app());
     await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
     await tester.pumpAndSettle();
     expect(find.text('Enter your Sabancı University email.'), findsOneWidget);
@@ -58,7 +60,7 @@ void main() {
   testWidgets('Sign up, profile, activity navigation and logout', (
     tester,
   ) async {
-    await tester.pumpWidget(const CoSUtudyApp());
+    await tester.pumpWidget(await _app());
     await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
@@ -106,8 +108,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    ThemeController.mode.value = ThemeMode.dark;
-    await tester.pumpWidget(const CoSUtudyApp());
+    await tester.pumpWidget(await _app(dark: true));
     await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
@@ -117,4 +118,14 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Log In'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// The app with a ThemeProvider backed by mock Shared Preferences.
+Future<Widget> _app({bool dark = false}) async {
+  SharedPreferences.setMockInitialValues({'isDarkMode': dark});
+  final prefs = await SharedPreferences.getInstance();
+  return ChangeNotifierProvider(
+    create: (_) => ThemeProvider(prefs),
+    child: const CoSUtudyApp(),
+  );
 }

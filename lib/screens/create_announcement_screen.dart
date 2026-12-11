@@ -95,7 +95,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       title: _titleCtrl.text.trim(),
       description: _descCtrl.text.trim(),
       capacity: int.parse(_capacityCtrl.text.trim()),
-      joinedCount: 1, // the creator is the first participant
+      participantIds: const ['u-ayse'], // the creator is the first participant
       location: _isStudy ? _locationCtrl.text.trim() : null,
       dateTime: _isStudy ? _dateKey.currentState!.value : null,
       creatorName: 'Ayşe Yılmaz',
