@@ -41,4 +41,8 @@ class AnnouncementService {
       ..remove('createdAt');
     return _collection.doc(announcement.id).update(data);
   }
+
+  /// Deletes an announcement document. Participants are stored inside
+  /// the document (participantIds), so nothing else needs to be removed.
+  Future<void> deleteAnnouncement(String id) => _collection.doc(id).delete();
 }
