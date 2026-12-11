@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
-import '../utils/date_utils.dart';
+import '../providers/announcement_provider.dart';
 import '../utils/spacing.dart';
-import '../utils/text_styles.dart';
 import '../widgets/announcement_type_selector.dart';
 import '../widgets/date_time_form_field.dart';
 import '../widgets/labeled_text_field.dart';
 
 /// Create Announcement form.
 /// Opened with Navigator.pushNamed(context, AppRoutes.create).
-/// On success the new announcement is added to [sampleAnnouncements]
-/// (placeholder data until Firebase in Step 3) and also returned via pop.
+/// Saves the announcement to Firestore through AnnouncementProvider.
 class CreateAnnouncementScreen extends StatefulWidget {
   const CreateAnnouncementScreen({super.key});
 
@@ -32,6 +31,9 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
 
   // The wireframe shows "Study Session" selected by default.
   AnnouncementType _type = AnnouncementType.studySession;
+
+  // True while the write is in progress, to prevent double submits.
+  bool _isSaving = false;
 
   bool get _isStudy => _type == AnnouncementType.studySession;
 
@@ -85,11 +87,11 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
   // ---- submit -------------------------------------------------------------
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    // TODO (Step 3): replace with the signed-in user's name and photo.
+    // TODO: take the user's id, name and photo from AuthProvider.
     final announcement = Announcement(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: '', // Firestore generates the id
       type: _type,
       courseCode: _courseCtrl.text.trim().toUpperCase().replaceAll(' ', ''),
       title: _titleCtrl.text.trim(),
@@ -98,35 +100,26 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       participantIds: const ['u-ayse'], // the creator is the first participant
       location: _isStudy ? _locationCtrl.text.trim() : null,
       dateTime: _isStudy ? _dateKey.currentState!.value : null,
+      creatorId: 'u-ayse',
       creatorName: 'Ayşe Yılmaz',
       creatorPhotoUrl: 'https://i.pravatar.cc/100?img=5',
     );
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Announcement created'),
-        content: Text(
-          announcement.dateTime != null
-              ? '${announcement.courseCode} · ${announcement.title}\n'
-                  '${announcement.location} · '
-                  '${AppDateUtils.formatDateTime(announcement.dateTime!)}'
-              : '${announcement.courseCode} · ${announcement.title}',
-          style: AppTextStyles.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-    sampleAnnouncements.insert(0, announcement);
-    Navigator.pop(context, announcement);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isSaving = true);
+    try {
+      await context.read<AnnouncementProvider>().createAnnouncement(announcement);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Announcement created')),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      debugPrint('Create announcement failed: $e');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save. Please try again.')),
+      );
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   // ---- UI -----------------------------------------------------------------
@@ -222,13 +215,13 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
                   SizedBox(
                     height: 44,
                     child: FilledButton(
-                      onPressed: _submit,
+                      onPressed: _isSaving ? null : _submit,
                       style: FilledButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text('Create Announcement'),
+                      child: Text(_isSaving ? 'Saving...' : 'Create Announcement'),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
