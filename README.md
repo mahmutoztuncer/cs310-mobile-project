@@ -10,7 +10,7 @@ CoSUtudy brings campus study sessions and course project announcements into one 
 
 ## Current development
 
-**Step 2 — Flutter UI and navigation.** All Step 2 screens are implemented and merged into `main`: Log In, Sign Up, Home, Announcement Details, Create Announcement, My Announcements and Profile, with named routes, bottom navigation, shared styling, the custom Poppins font and a light/dark theme toggle. The screens use in-memory demo data; Firebase Authentication and Cloud Firestore are planned for backend integration in a later step.
+**Step 3 — Firebase data layer.** The app initializes Firebase on Android and iOS. Home reads announcements from Cloud Firestore, and the announcement data layer supports creation, editing, deletion, and transactional join and leave operations. Login, Sign Up, and Profile currently use the local demo account while Firebase Authentication and Firestore profile integration are in progress.
 
 ## App experience
 
@@ -38,13 +38,16 @@ Study sessions also include a meeting location, date, and time. The intended par
 ```bash
 git clone https://github.com/mahmutoztuncer/cs310-mobile-project.git
 cd cs310-mobile-project
-flutter --version   # should report Flutter 3.47.7
+flutter --version   # verify that the bundled Dart SDK satisfies pubspec.yaml
+flutter doctor
 flutter pub get
 flutter devices
 flutter run
 ```
 
 The app opens at the Log In screen. Enter an email ending in `@sabanciuniv.edu` and a non-empty password. Login validates the fields and opens the main navigation. Sign Up additionally validates a full name, a numeric student ID, a password of at least six characters, and password confirmation. Demo account data resets when the app restarts.
+
+The included Firebase client configuration points Android and iOS to the team project. The announcement screens require an internet connection to use Cloud Firestore.
 
 ### Check changes
 
@@ -87,11 +90,11 @@ The Step 2 coordinator is Ceylin Zeynep Yüksel. The responsibilities below foll
 | Ilgın Emci | Create Announcement wireframe and form, type selection, inline validation, and confirmation dialog |
 | Gence Genceli | Login, Sign Up, and Profile wireframes and UI |
 
-## Planned backend
+## Data and architecture
 
-Firebase Authentication is planned for email/password accounts, and Cloud Firestore for users, announcements, and participation. The planned user record contains a user ID, name, student ID, and university email. Announcement records contain ownership, type, course code, content, capacity, status, and creation time, with location/date/time for study sessions. Participation associates users with announcements.
+The announcement provider reads and writes the Firestore `announcements` collection through the announcement service. Join and leave use transactions, and each announcement stores its participants as IDs.
 
-Implementation will need to handle simultaneous joins, duplicate participation, capacity limits, ownership permissions, validation, and failed requests. Password handling belongs to Firebase Authentication. Student IDs are intended for registration data.
+The user service provides profile creation, lookup, and updates at `users/{uid}`. The document ID is the Firebase Auth UID. The profile stores the user's full name, student ID, and university email. Firebase Auth will manage passwords and provide the UID to the registration and profile screens.
 
 ## Project documents
 
