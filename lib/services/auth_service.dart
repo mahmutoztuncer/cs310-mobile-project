@@ -1,16 +1,18 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart'
     show FirebaseAuth, FirebaseAuthException, User;
+
+import '../models/user_model.dart';
+import 'user_service.dart';
 
 typedef RegistrationProfile = ({String fullName, String studentId});
 
 class AuthService {
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
+  AuthService({FirebaseAuth? auth, UserService? users})
     : _auth = auth ?? FirebaseAuth.instance,
-      _firestore = firestore ?? FirebaseFirestore.instance;
+      _users = users ?? UserService();
 
   final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+  final UserService _users;
 
   User? get currentUser => _auth.currentUser;
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -29,37 +31,22 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
-  DocumentReference<Map<String, dynamic>> _userDocument(String uid) =>
-      _firestore.collection('users').doc(uid);
-
-  // These two methods are the integration point for the shared UserService.
   Future<RegistrationProfile?> readProfile(String uid) async {
-    final snapshot = await _userDocument(uid).get();
-    final data = snapshot.data();
-    if (data == null) {
-      if (snapshot.metadata.isFromCache) {
-        throw StateError('Profile existence could not be verified offline.');
-      }
-      return null;
-    }
-    return (
-      fullName: data['fullName'] as String,
-      studentId: data['studentId'] as String,
-    );
+    final user = await _users.getUser(uid);
+    return user == null
+        ? null
+        : (fullName: user.fullName, studentId: user.studentId);
   }
 
-  Future<void> createProfile(User user, RegistrationProfile profile) async {
-    final document = _userDocument(user.uid);
-    await _firestore.runTransaction((transaction) async {
-      if ((await transaction.get(document)).exists) return;
-      transaction.set(document, {
-        'uid': user.uid,
-        'email': user.email,
-        'fullName': profile.fullName,
-        'studentId': profile.studentId,
-      });
-    });
-  }
+  Future<void> createProfile(User user, RegistrationProfile profile) =>
+      _users.createUser(
+        UserModel(
+          uid: user.uid,
+          email: user.email!,
+          fullName: profile.fullName,
+          studentId: profile.studentId,
+        ),
+      );
 
   static String errorMessage(Object error, String fallback) {
     return switch (error is FirebaseAuthException ? error.code : null) {
