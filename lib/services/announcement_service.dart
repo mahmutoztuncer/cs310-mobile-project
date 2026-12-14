@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../models/announcement.dart';
+import 'announcement_exceptions.dart';
 
 /// All Firestore access for announcements goes through this class.
 /// Widgets never call Firestore directly; they use AnnouncementProvider,
@@ -40,6 +40,45 @@ class AnnouncementService {
       ..remove('creatorPhotoUrl')
       ..remove('createdAt');
     return _collection.doc(announcement.id).update(data);
+  }
+
+  /// Adds [uid] to the announcement's participants.
+  ///
+  /// Runs in a transaction: Firestore reads the latest document, we check
+  /// that the user has not joined yet and that there is a free place, and
+  /// the write only succeeds if nobody changed the document in between.
+  /// Otherwise Firestore retries with fresh data. This stops two people
+  /// from taking the last place at the same time.
+  Future<void> joinAnnouncement(String id, String uid) {
+    final ref = _collection.doc(id);
+    return _db.runTransaction((tx) async {
+      final snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw const AnnouncementNotFoundException();
+      final announcement = Announcement.fromMap(snapshot.id, snapshot.data());
+      if (announcement.hasJoined(uid)) throw const AlreadyJoinedException();
+      if (announcement.isFull) throw const AnnouncementFullException();
+      tx.update(ref, {
+        'participantIds': FieldValue.arrayUnion([uid]),
+      });
+    });
+  }
+
+  /// Removes [uid] from the announcement's participants, in a transaction
+  /// for the same reason as [joinAnnouncement]. The creator cannot leave.
+  Future<void> leaveAnnouncement(String id, String uid) {
+    final ref = _collection.doc(id);
+    return _db.runTransaction((tx) async {
+      final snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw const AnnouncementNotFoundException();
+      final announcement = Announcement.fromMap(snapshot.id, snapshot.data());
+      if (announcement.creatorId == uid) {
+        throw const CreatorCannotLeaveException();
+      }
+      if (!announcement.hasJoined(uid)) throw const NotJoinedException();
+      tx.update(ref, {
+        'participantIds': FieldValue.arrayRemove([uid]),
+      });
+    });
   }
 
   /// Deletes an announcement document. Participants are stored inside
