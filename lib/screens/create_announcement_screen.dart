@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
+import '../providers/auth_provider.dart';
 import '../utils/spacing.dart';
 import '../widgets/announcement_type_selector.dart';
 import '../widgets/date_time_form_field.dart';
@@ -119,7 +120,9 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     final editing = _editing;
-    // TODO: take the user's id, name and photo from AuthProvider.
+    final auth = context.read<AuthProvider>();
+    final uid = auth.uid;
+    if (uid == null) return;
     final announcement = Announcement(
       id: editing?.id ?? '', // Firestore generates the id for new ones
       type: _type,
@@ -127,13 +130,12 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       title: _titleCtrl.text.trim(),
       description: _descCtrl.text.trim(),
       capacity: int.parse(_capacityCtrl.text.trim()),
-      participantIds: editing?.participantIds ?? const ['u-ayse'],
+      participantIds: editing?.participantIds ?? [uid],
       location: _isStudy ? _locationCtrl.text.trim() : null,
       dateTime: _isStudy ? _dateKey.currentState!.value : null,
-      creatorId: editing?.creatorId ?? 'u-ayse',
-      creatorName: editing?.creatorName ?? 'Ayşe Yılmaz',
-      creatorPhotoUrl:
-          editing?.creatorPhotoUrl ?? 'https://i.pravatar.cc/100?img=5',
+      creatorId: editing?.creatorId ?? uid,
+      creatorName: editing?.creatorName ?? auth.displayName ?? '',
+      creatorPhotoUrl: editing?.creatorPhotoUrl ?? auth.photoUrl ?? '',
       createdAt: editing?.createdAt,
     );
 

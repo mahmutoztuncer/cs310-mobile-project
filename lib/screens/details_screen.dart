@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
 import '../models/my_activity.dart';
+import '../providers/auth_provider.dart';
 import '../utils/date_utils.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
 import '../widgets/announcement_card.dart';
-import 'account_widgets.dart';
 
 /// Shows the full information of one announcement and lets the user
 /// join or leave it.
@@ -47,7 +48,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
     final joined = MyActivity.hasJoined(a.id);
     final joinedCount = a.joinedCount + (joined ? 1 : 0);
-    final isOwner = a.creatorName == DemoAccount.fullName;
+    final isOwner = a.creatorId == context.watch<AuthProvider>().uid;
     final isFull = joinedCount >= a.capacity;
 
     return Scaffold(

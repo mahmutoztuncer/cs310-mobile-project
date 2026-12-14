@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'account_widgets.dart';
-import '../models/announcement.dart';
 import '../models/my_activity.dart';
+import '../providers/announcement_provider.dart';
+import '../providers/auth_provider.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.onMyAnnouncements});
@@ -11,6 +13,10 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final auth = context.watch<AuthProvider>();
+    final announcements = context.watch<AnnouncementProvider>();
+    final name = auth.displayName ?? '';
+    final email = auth.email ?? '';
     return Scaffold(
       appBar: AppBar(title: const Text('Profile'), centerTitle: true),
       body: SafeArea(
@@ -42,14 +48,14 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        DemoAccount.fullName,
+                        name,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        DemoAccount.email,
+                        email,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: colors.onSurfaceVariant),
                       ),
@@ -66,23 +72,15 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         child: Column(
                           children: [
-                            _information(
-                              context,
-                              'Full Name',
-                              DemoAccount.fullName,
-                            ),
+                            _information(context, 'Full Name', name),
                             Divider(height: 1, color: colors.outlineVariant),
                             _information(
                               context,
                               'Student ID',
-                              DemoAccount.studentId,
+                              auth.studentId ?? '',
                             ),
                             Divider(height: 1, color: colors.outlineVariant),
-                            _information(
-                              context,
-                              'University Email',
-                              DemoAccount.email,
-                            ),
+                            _information(context, 'University Email', email),
                           ],
                         ),
                       ),
@@ -97,9 +95,7 @@ class ProfileScreen extends StatelessWidget {
                           Expanded(
                             child: _activity(
                               context,
-                              sampleAnnouncements
-                                  .where((a) => a.creatorName == DemoAccount.fullName)
-                                  .length,
+                              announcements.createdBy(auth.uid ?? '').length,
                               'Created',
                             ),
                           ),
@@ -122,15 +118,20 @@ class ProfileScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        onPressed: () {
-                          DemoAccount.reset();
-                          MyActivity.clear();
-                          Navigator.pushNamedAndRemoveUntil(
-                            context,
-                            '/login',
-                            (_) => false,
-                          );
-                        },
+                        onPressed: auth.isBusy
+                            ? null
+                            : () async {
+                                try {
+                                  await auth.signOut();
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    showAccountError(
+                                      context,
+                                      'Could not log out. Please try again.',
+                                    );
+                                  }
+                                }
+                              },
                         child: const Text('Log Out'),
                       ),
                     ],

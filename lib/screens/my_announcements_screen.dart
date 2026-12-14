@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
 import '../models/my_activity.dart';
+import '../providers/auth_provider.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
 import '../widgets/announcement_card.dart';
-import 'account_widgets.dart';
 
 /// Lists the announcements the demo user created and joined, in two tabs.
 /// Created cards can be removed; joined cards can be left.
@@ -75,12 +76,13 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final uid = context.watch<AuthProvider>().uid;
     // Rebuilds whenever the user joins or leaves an announcement.
     return ValueListenableBuilder<Set<String>>(
       valueListenable: MyActivity.joinedIds,
       builder: (context, joinedIds, _) {
         final created = sampleAnnouncements
-            .where((a) => a.creatorName == DemoAccount.fullName)
+            .where((a) => a.creatorId == uid)
             .toList();
         final joined = sampleAnnouncements
             .where((a) => joinedIds.contains(a.id))
