@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
+import '../routes.dart';
+import '../services/auth_service.dart';
 import 'account_widgets.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -20,18 +24,24 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    // Step 2 demonstrates navigation only; no credentials are authenticated.
-    DemoAccount.reset();
-    DemoAccount.email = _email.text.trim().toLowerCase();
     FocusScope.of(context).unfocus();
-    Navigator.pushNamedAndRemoveUntil(context, '/main', (_) => false);
+    try {
+      await context.read<AuthProvider>().signIn(_email.text, _password.text);
+    } catch (error) {
+      if (!mounted) return;
+      showAccountError(
+        context,
+        AuthService.errorMessage(error, 'Could not log in. Please try again.'),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final busy = context.select((AuthProvider auth) => auth.isBusy);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -93,10 +103,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? 'Enter your password.'
                           : null,
                       autofillHints: const [AutofillHints.password],
-                      onSubmitted: _login,
+                      onSubmitted: busy ? null : _login,
                     ),
                     const SizedBox(height: 12),
-                    AccountButton(label: 'Log In', onPressed: _login),
+                    AccountButton(
+                      label: busy ? 'Logging in…' : 'Log In',
+                      onPressed: busy ? null : _login,
+                    ),
                     const SizedBox(height: 12),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -104,8 +117,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Text("Don't have an account?"),
                         TextButton(
-                          onPressed: () =>
-                              Navigator.pushNamed(context, '/signup'),
+                          onPressed: busy
+                              ? null
+                              : () => Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.signUp,
+                                ),
                           child: const Text('Sign Up'),
                         ),
                       ],

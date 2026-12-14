@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cosutudy/main.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cosutudy/screens/account_widgets.dart';
-import 'package:cosutudy/providers/theme_provider.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account_test_app.dart';
 
 void main() {
-  setUp(() {
-    DemoAccount.reset();
-    SharedPreferences.setMockInitialValues({});
-  });
-
   test('University email, student ID and password validation', () {
     expect(AccountValidation.email(' user@SABANCIUNIV.EDU '), isNull);
     for (final invalid in [
@@ -29,10 +23,13 @@ void main() {
     expect(AccountValidation.requiredText('  '), isNotNull);
   });
 
-  testWidgets('Login rejects empty form and allows demo navigation', (
+  testWidgets('Login rejects invalid credentials and opens Home on success', (
     tester,
   ) async {
-    await tester.pumpWidget(await _app());
+    final auth = TestAuthService(profile: testProfile)
+      ..signInError = FirebaseAuthException(code: 'invalid-credential');
+    await tester.pumpWidget(await accountTestApp(auth: auth));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
     await tester.pumpAndSettle();
     expect(find.text('Enter your Sabancı University email.'), findsOneWidget);
@@ -54,13 +51,19 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Log In'));
     await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
     await tester.pumpAndSettle();
+    expect(find.text('The email or password is incorrect.'), findsOneWidget);
+    expect(find.byType(BottomNavigationBar), findsNothing);
+    auth.signInError = null;
+    await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
+    await tester.pumpAndSettle();
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
 
   testWidgets('Sign up, profile, activity navigation and logout', (
     tester,
   ) async {
-    await tester.pumpWidget(await _app());
+    await tester.pumpWidget(await accountTestApp());
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
@@ -82,7 +85,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test Student'), findsNWidgets(2));
     expect(find.text('34567'), findsOneWidget);
-    expect(DemoAccount.created, 0);
     await tester.ensureVisible(find.text('Created'));
     await tester.tap(find.text('Created'));
     await tester.pumpAndSettle();
@@ -108,7 +110,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(await _app(dark: true));
+    await tester.pumpWidget(await accountTestApp(dark: true));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
@@ -118,14 +121,29 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Log In'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
-
-/// The app with a ThemeProvider backed by mock Shared Preferences.
-Future<Widget> _app({bool dark = false}) async {
-  SharedPreferences.setMockInitialValues({'isDarkMode': dark});
-  final prefs = await SharedPreferences.getInstance();
-  return ChangeNotifierProvider(
-    create: (_) => ThemeProvider(prefs),
-    child: const CoSUtudyApp(),
-  );
+  testWidgets('An incomplete registration can finish setting up its profile', (
+    tester,
+  ) async {
+    final auth = TestAuthService()..failNextProfileWrite = true;
+    await auth.signUp('test@sabanciuniv.edu', 'secret123');
+    await tester.pumpWidget(await accountTestApp(auth: auth));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish setting up your profile'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), testProfile.fullName);
+    await tester.enterText(fields.at(1), testProfile.studentId);
+    final save = find.widgetWithText(FilledButton, 'Save Profile');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save your profile. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.byType(BottomNavigationBar), findsNothing);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(auth.profile, testProfile);
+    expect(find.byType(BottomNavigationBar), findsOneWidget);
+  });
 }

@@ -1,21 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Step 2 in-memory demo data. Replace with Firebase in the backend step.
-/// Passwords are never stored in this profile model.
-class DemoAccount {
-  static String fullName = 'Ayşe Yılmaz';
-  static String studentId = '12345';
-  static String email = 'ayse.yilmaz@sabanciuniv.edu';
-  static int created = 3;
-  static int joined = 5;
-
-  static void reset() {
-    fullName = 'Ayşe Yılmaz';
-    studentId = '12345';
-    email = 'ayse.yilmaz@sabanciuniv.edu';
-    created = 3;
-    joined = 5;
-  }
+void showAccountError(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 class AccountValidation {
@@ -130,7 +118,7 @@ class AccountButton extends StatelessWidget {
     required this.onPressed,
   });
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
