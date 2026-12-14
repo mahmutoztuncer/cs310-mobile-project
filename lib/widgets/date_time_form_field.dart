@@ -27,7 +27,9 @@ class DateTimeFormField extends FormField<DateTime> {
               final now = DateTime.now();
               final date = await showDatePicker(
                 context: context,
-                initialDate: state.value ?? now,
+                initialDate: (state.value != null && state.value!.isAfter(now))
+                    ? state.value!
+                    : now,
                 firstDate: now,
                 lastDate: now.add(const Duration(days: 365)),
               );
