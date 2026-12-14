@@ -1,7 +1,5 @@
 import 'dart:async';
-
 import 'package:flutter/foundation.dart';
-
 import '../models/announcement.dart';
 import '../services/announcement_service.dart';
 
@@ -34,6 +32,16 @@ class AnnouncementProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Announcements created by [uid] (Created tab, Profile count).
+  List<Announcement> createdBy(String uid) =>
+      _announcements.where((a) => a.creatorId == uid).toList();
+
+  /// Announcements [uid] joined, without the ones they created.
+  /// The creator is always in participantIds, so they are filtered out.
+  List<Announcement> joinedBy(String uid) => _announcements
+      .where((a) => a.hasJoined(uid) && a.creatorId != uid)
+      .toList();
+
   /// Starts (or restarts, e.g. from a "Try again" button) listening.
   void listen() {
     _subscription?.cancel();
@@ -61,6 +69,17 @@ class AnnouncementProvider extends ChangeNotifier {
 
   Future<void> updateAnnouncement(Announcement announcement) =>
       _service.updateAnnouncement(announcement);
+
+  // Join, leave and delete go to Firestore. The list is not changed here:
+  // the Firestore stream sends the updated list, which notifies listeners.
+  Future<void> joinAnnouncement(String id, String uid) =>
+      _service.joinAnnouncement(id, uid);
+
+  Future<void> leaveAnnouncement(String id, String uid) =>
+      _service.leaveAnnouncement(id, uid);
+
+  Future<void> deleteAnnouncement(String id) =>
+      _service.deleteAnnouncement(id);
 
   @override
   void dispose() {
