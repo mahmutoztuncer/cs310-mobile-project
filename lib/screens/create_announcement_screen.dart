@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
-import '../utils/date_utils.dart';
+import '../providers/announcement_provider.dart';
 import '../utils/spacing.dart';
-import '../utils/text_styles.dart';
 import '../widgets/announcement_type_selector.dart';
 import '../widgets/date_time_form_field.dart';
 import '../widgets/labeled_text_field.dart';
 
 /// Create Announcement form.
 /// Opened with Navigator.pushNamed(context, AppRoutes.create).
-/// On success the new announcement is added to [sampleAnnouncements]
-/// (placeholder data until Firebase in Step 3) and also returned via pop.
+/// Saves the announcement to Firestore through AnnouncementProvider.
+///
+/// Create mode: Navigator.pushNamed(context, AppRoutes.create).
+/// Edit mode:   Navigator.pushNamed(context, AppRoutes.create,
+///                                  arguments: announcement).
 class CreateAnnouncementScreen extends StatefulWidget {
   const CreateAnnouncementScreen({super.key});
 
@@ -32,6 +35,32 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
 
   // The wireframe shows "Study Session" selected by default.
   AnnouncementType _type = AnnouncementType.studySession;
+
+  // True while the write is in progress, to prevent double submits.
+  bool _isSaving = false;
+
+  // The announcement being edited, or null when creating a new one.
+  Announcement? _editing;
+  bool _argsRead = false;
+
+  bool get _isEdit => _editing != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argsRead) return;
+    _argsRead = true;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Announcement) {
+      _editing = args;
+      _type = args.type;
+      _courseCtrl.text = args.courseCode;
+      _titleCtrl.text = args.title;
+      _descCtrl.text = args.description;
+      _locationCtrl.text = args.location ?? '';
+      _capacityCtrl.text = args.capacity.toString();
+    }
+  }
 
   bool get _isStudy => _type == AnnouncementType.studySession;
 
@@ -79,54 +108,59 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
     final n = int.tryParse((v ?? '').trim());
     if (n == null) return 'Enter a number';
     if (n < 2 || n > 50) return 'Must be between 2 and 50';
+    final joined = _editing?.joinedCount ?? 0;
+    if (n < joined) return 'Already $joined people joined';
     return null;
   }
 
   // ---- submit -------------------------------------------------------------
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    // TODO (Step 3): replace with the signed-in user's name and photo.
+    final editing = _editing;
+    // TODO: take the user's id, name and photo from AuthProvider.
     final announcement = Announcement(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: editing?.id ?? '', // Firestore generates the id for new ones
       type: _type,
       courseCode: _courseCtrl.text.trim().toUpperCase().replaceAll(' ', ''),
       title: _titleCtrl.text.trim(),
       description: _descCtrl.text.trim(),
       capacity: int.parse(_capacityCtrl.text.trim()),
-      participantIds: const ['u-ayse'], // the creator is the first participant
+      participantIds: editing?.participantIds ?? const ['u-ayse'],
       location: _isStudy ? _locationCtrl.text.trim() : null,
       dateTime: _isStudy ? _dateKey.currentState!.value : null,
-      creatorName: 'Ayşe Yılmaz',
-      creatorPhotoUrl: 'https://i.pravatar.cc/100?img=5',
+      creatorId: editing?.creatorId ?? 'u-ayse',
+      creatorName: editing?.creatorName ?? 'Ayşe Yılmaz',
+      creatorPhotoUrl:
+          editing?.creatorPhotoUrl ?? 'https://i.pravatar.cc/100?img=5',
+      createdAt: editing?.createdAt,
     );
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Announcement created'),
-        content: Text(
-          announcement.dateTime != null
-              ? '${announcement.courseCode} · ${announcement.title}\n'
-                  '${announcement.location} · '
-                  '${AppDateUtils.formatDateTime(announcement.dateTime!)}'
-              : '${announcement.courseCode} · ${announcement.title}',
-          style: AppTextStyles.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('OK'),
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<AnnouncementProvider>();
+    setState(() => _isSaving = true);
+    try {
+      if (editing != null) {
+        await provider.updateAnnouncement(announcement);
+      } else {
+        await provider.createAnnouncement(announcement);
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            editing != null ? 'Announcement updated' : 'Announcement created',
           ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-    sampleAnnouncements.insert(0, announcement);
-    Navigator.pop(context, announcement);
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      debugPrint('Save announcement failed: $e');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save. Please try again.')),
+      );
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   // ---- UI -----------------------------------------------------------------
@@ -134,7 +168,9 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Announcement')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit Announcement' : 'Create Announcement'),
+      ),
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -216,19 +252,25 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
                   ),
                   if (_isStudy) ...[
                     const SizedBox(height: AppSpacing.md),
-                    DateTimeFormField(key: _dateKey),
+                    DateTimeFormField(key: _dateKey, initialValue: _editing?.dateTime),
                   ],
                   const SizedBox(height: AppSpacing.md * 1.5),
                   SizedBox(
                     height: 44,
                     child: FilledButton(
-                      onPressed: _submit,
+                      onPressed: _isSaving ? null : _submit,
                       style: FilledButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text('Create Announcement'),
+                      child: Text(
+                        _isSaving
+                            ? 'Saving...'
+                            : _isEdit
+                                ? 'Save Changes'
+                                : 'Create Announcement',
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
