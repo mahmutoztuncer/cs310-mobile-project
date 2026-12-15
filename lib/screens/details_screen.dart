@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/announcement.dart';
-import '../models/my_activity.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
+import '../services/announcement_exceptions.dart';
 import '../utils/date_utils.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
@@ -11,7 +12,7 @@ import '../widgets/announcement_card.dart';
 
 /// Shows the full information of one announcement and lets the user
 /// join or leave it.
-/// Home opens it with:
+/// Home and My Announcements open it with:
 /// Navigator.pushNamed(context, '/details', arguments: announcement)
 class DetailsScreen extends StatefulWidget {
   const DetailsScreen({super.key});
@@ -21,23 +22,42 @@ class DetailsScreen extends StatefulWidget {
 }
 
 class _DetailsScreenState extends State<DetailsScreen> {
-  void _toggleJoin(Announcement a) {
-    final wasJoined = MyActivity.hasJoined(a.id);
-    // setState rebuilds the screen so the button, count and bar update.
-    setState(() {
-      if (wasJoined) {
-        MyActivity.leave(a.id);
+  // True while a join/leave request is running, so the button is disabled
+  // and cannot be pressed twice. Only this screen uses it, so setState is fine.
+  bool _busy = false;
+
+  Future<void> _toggleJoin(Announcement a, String uid) async {
+    // Read these before the await: after it the screen may be closed.
+    final provider = context.read<AnnouncementProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final joining = !a.hasJoined(uid);
+
+    setState(() => _busy = true);
+    try {
+      if (joining) {
+        await provider.joinAnnouncement(a.id, uid);
       } else {
-        MyActivity.join(a.id);
+        await provider.leaveAnnouncement(a.id, uid);
       }
-    });
-    ScaffoldMessenger.of(context)
+      // No setState for the new data: Firestore sends the updated
+      // announcement through the provider and this screen rebuilds.
+      _showMessage(
+        messenger,
+        joining
+            ? 'You joined this announcement.'
+            : 'You left this announcement.',
+      );
+    } catch (e) {
+      _showMessage(messenger, friendlyErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showMessage(ScaffoldMessengerState messenger, String text) {
+    messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(wasJoined
-            ? 'You left this announcement.'
-            : 'You joined this announcement.'),
-      ));
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -79,12 +99,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
         ),
       );
     }
-    final colors = Theme.of(context).colorScheme;
 
-    final joined = MyActivity.hasJoined(a.id);
-    final joinedCount = a.joinedCount + (joined ? 1 : 0);
-    final isOwner = a.creatorId == context.watch<AuthProvider>().uid;
-    final isFull = joinedCount >= a.capacity;
+    final colors = Theme.of(context).colorScheme;
+    final uid = context.watch<AuthProvider>().uid ?? '';
+    final joined = a.hasJoined(uid);
+    final isOwner = a.creatorId == uid;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Announcement Details')),
@@ -157,7 +176,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               _ParticipantsSection(
-                joined: joinedCount,
+                joined: a.joinedCount,
                 capacity: a.capacity,
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -187,12 +206,14 @@ class _DetailsScreenState extends State<DetailsScreen> {
             )
                 : joined
                 ? OutlinedButton(
-              onPressed: () => _toggleJoin(a),
+              onPressed: _busy ? null : () => _toggleJoin(a, uid),
               child: const Text('Leave'),
             )
                 : FilledButton(
-              onPressed: isFull ? null : () => _toggleJoin(a),
-              child: Text(isFull ? 'Full' : 'Join'),
+              onPressed: (_busy || a.isFull)
+                  ? null
+                  : () => _toggleJoin(a, uid),
+              child: Text(a.isFull ? 'Full' : 'Join'),
             ),
           ),
         ),
@@ -200,7 +221,6 @@ class _DetailsScreenState extends State<DetailsScreen> {
     );
   }
 }
-
 /// One label/value pair shown in the info card.
 class _InfoRow {
   final String label;
