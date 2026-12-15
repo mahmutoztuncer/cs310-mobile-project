@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../models/announcement.dart';
 import '../models/my_activity.dart';
+import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
 import '../utils/date_utils.dart';
 import '../utils/spacing.dart';
@@ -42,8 +42,43 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The announcement that was tapped on Home.
-    final a = ModalRoute.of(context)!.settings.arguments as Announcement;
+    // Only the id of the tapped announcement is used. The current version
+    // comes from AnnouncementProvider, which listens to Firestore, so this
+    // screen updates when someone joins, edits or deletes it.
+    final tapped = ModalRoute.of(context)!.settings.arguments as Announcement;
+    final provider = context.watch<AnnouncementProvider>();
+    final a = provider.byId(tapped.id);
+
+    if (a == null) {
+      // Not in the live list: still loading, failed to load, or deleted.
+      return Scaffold(
+        appBar: AppBar(title: const Text('Announcement Details')),
+        body: Center(
+          child: provider.isLoading
+              ? const CircularProgressIndicator()
+              : Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  provider.error ??
+                      'This announcement no longer exists.',
+                  textAlign: TextAlign.center,
+                ),
+                if (provider.error != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton(
+                    onPressed: provider.listen,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final colors = Theme.of(context).colorScheme;
 
     final joined = MyActivity.hasJoined(a.id);
