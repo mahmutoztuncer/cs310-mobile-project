@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
@@ -39,6 +40,38 @@ class _HomeScreenState extends State<HomeScreen> {
       final matchesQuery = q.isEmpty || a.courseCode.toLowerCase().contains(q);
       return matchesType && matchesQuery;
     }).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadFilter();
+  }
+
+  // load the last selected filter
+  void loadFilter() async {
+    final prefs = await SharedPreferences.getInstance();
+    String? saved = prefs.getString('homeFilter');
+    if (!mounted) return;
+    setState(() {
+      if (saved == 'studySession') {
+        _selectedType = AnnouncementType.studySession;
+      } else if (saved == 'projectTeam') {
+        _selectedType = AnnouncementType.projectTeam;
+      } else {
+        _selectedType = null;
+      }
+    });
+  }
+
+  // save the filter when user selects a chip
+  void saveFilter(AnnouncementType? type) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (type == null) {
+      await prefs.setString('homeFilter', 'all');
+    } else {
+      await prefs.setString('homeFilter', type.name);
+    }
   }
 
   @override
@@ -123,8 +156,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     labelStyle: selected
                         ? AppTextStyles.chip.copyWith(color: colors.onPrimary)
                         : AppTextStyles.chip,
-                    onSelected: (_) =>
-                        setState(() => _selectedType = entry.value),
+                    onSelected: (_) {
+                      setState(() => _selectedType = entry.value);
+                      saveFilter(entry.value);
+                    },
                   ),
                 );
               }).toList(),
