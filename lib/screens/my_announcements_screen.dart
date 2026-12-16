@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
@@ -20,7 +21,46 @@ class MyAnnouncementsScreen extends StatefulWidget {
   State<MyAnnouncementsScreen> createState() => _MyAnnouncementsScreenState();
 }
 
-class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
+class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
+    with SingleTickerProviderStateMixin {
+  // Remembers which tab (Created or Joined) the user had open last time,
+  // using Shared Preferences so it survives closing the app.
+  static const _tabKey = 'myAnnouncementsTab';
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreTab();
+    _tabs.addListener(_saveTab);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restoreTab() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getInt(_tabKey) ?? 0;
+      if (mounted && saved >= 0 && saved < _tabs.length) _tabs.index = saved;
+    } catch (_) {
+      // If the setting cannot be read, the screen opens on Created.
+    }
+  }
+
+  Future<void> _saveTab() async {
+    if (_tabs.indexIsChanging) return; // save once the switch has finished
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_tabKey, _tabs.index);
+    } catch (_) {
+      // Not saving the tab is harmless.
+    }
+  }
+
   /// Shows a confirmation dialog and returns true only if the user confirms.
   Future<bool> _confirm({
     required String title,
@@ -107,40 +147,41 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
       body = _ErrorView(message: provider.error!, onRetry: provider.listen);
     } else {
       body = TabBarView(
+        controller: _tabs,
         children: [
           _AnnouncementList(
             items: created,
             actionLabel: 'Remove',
             onAction: _remove,
-            emptyMessage: 'You haven\'t created any announcements yet.\n'
+            emptyMessage:
+                'You haven\'t created any announcements yet.\n'
                 'Tap + on Home to create one.',
           ),
           _AnnouncementList(
             items: joined,
             actionLabel: 'Leave',
             onAction: _leave,
-            emptyMessage: 'You haven\'t joined any announcements yet.\n'
+            emptyMessage:
+                'You haven\'t joined any announcements yet.\n'
                 'Browse Home to find a study session or team.',
           ),
         ],
       );
     }
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('My Announcements'),
-          centerTitle: true,
-          bottom: TabBar(
-            tabs: [
-              Tab(text: 'Created (${created.length})'),
-              Tab(text: 'Joined (${joined.length})'),
-            ],
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Announcements'),
+        centerTitle: true,
+        bottom: TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(text: 'Created (${created.length})'),
+            Tab(text: 'Joined (${joined.length})'),
+          ],
         ),
-        body: body,
       ),
+      body: body,
     );
   }
 }
@@ -204,8 +245,9 @@ class _AnnouncementList extends StatelessWidget {
               Text(
                 emptyMessage,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.body
-                    .copyWith(color: colors.onSurfaceVariant),
+                style: AppTextStyles.body.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
