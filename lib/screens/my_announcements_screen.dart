@@ -15,7 +15,17 @@ import '../widgets/announcement_card.dart';
 /// AnnouncementProvider, so they always match Firestore.
 /// Created cards can be removed; joined cards can be left.
 class MyAnnouncementsScreen extends StatefulWidget {
-  const MyAnnouncementsScreen({super.key});
+  const MyAnnouncementsScreen({
+    super.key,
+    this.requestedTab = 0,
+    this.tabRequest = 0,
+  });
+
+  /// Tab asked for from Profile (0 = Created, 1 = Joined).
+  final int requestedTab;
+
+  /// Increases on every request, so the same tab can be asked for twice.
+  final int tabRequest;
 
   @override
   State<MyAnnouncementsScreen> createState() => _MyAnnouncementsScreenState();
@@ -39,6 +49,15 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
   void dispose() {
     _tabs.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(MyAnnouncementsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Profile asked for a specific tab: switch to it.
+    if (widget.tabRequest != oldWidget.tabRequest) {
+      _tabs.animateTo(widget.requestedTab);
+    }
   }
 
   Future<void> _restoreTab() async {

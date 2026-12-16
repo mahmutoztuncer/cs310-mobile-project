@@ -14,6 +14,10 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  // Which My Announcements tab Profile asked for, and a counter so that
+  // asking for the same tab twice is still noticed.
+  int _requestedTab = 0;
+  int _tabRequest = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +29,17 @@ class _MainShellState extends State<MainShell> {
           // ignore: prefer_const_constructors
           HomeScreen(),
           // ignore: prefer_const_constructors
-          MyAnnouncementsScreen(),
-          ProfileScreen(onMyAnnouncements: () => setState(() => _index = 1)),
+          MyAnnouncementsScreen(
+            requestedTab: _requestedTab,
+            tabRequest: _tabRequest,
+          ),
+          ProfileScreen(
+            onMyAnnouncements: (tab) => setState(() {
+              _index = 1;
+              _requestedTab = tab;
+              _tabRequest++;
+            }),
+          ),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
