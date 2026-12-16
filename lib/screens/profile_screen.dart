@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'account_widgets.dart';
-import '../models/my_activity.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.onMyAnnouncements});
-  final VoidCallback? onMyAnnouncements;
+
+  /// Opens My Announcements on the given tab (0 = Created, 1 = Joined).
+  final ValueChanged<int>? onMyAnnouncements;
 
   @override
   Widget build(BuildContext context) {
@@ -97,14 +98,16 @@ class ProfileScreen extends StatelessWidget {
                               context,
                               announcements.createdBy(auth.uid ?? '').length,
                               'Created',
+                              0,
                             ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
                             child: _activity(
                               context,
-                              MyActivity.joinedIds.value.length,
+                              announcements.joinedBy(auth.uid ?? '').length,
                               'Joined',
+                              1,
                             ),
                           ),
                         ],
@@ -167,31 +170,32 @@ class ProfileScreen extends StatelessWidget {
         ),
       );
 
-  Widget _activity(BuildContext context, int count, String label) => Card(
-    margin: EdgeInsets.zero,
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
-      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-    ),
-    child: InkWell(
-      onTap: onMyAnnouncements,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$count',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(label),
-          ],
+  Widget _activity(BuildContext context, int count, String label, int tab) =>
+      Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
-      ),
-    ),
-  );
+        child: InkWell(
+          onTap: () => onMyAnnouncements?.call(tab),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$count',
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(label),
+              ],
+            ),
+          ),
+        ),
+      );
 }

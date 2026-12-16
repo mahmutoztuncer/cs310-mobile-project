@@ -1,9 +1,6 @@
 import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
-
-import '../models/my_activity.dart';
 import '../services/auth_service.dart';
 
 enum AuthStatus { checking, signedOut, needsProfile, signedIn, unavailable }
@@ -47,7 +44,6 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _loadSession(User? user) async {
     if (_disposed) return;
     final version = ++_sessionVersion;
-    if (_user?.uid != user?.uid) MyActivity.clear();
     _user = user;
     _profile = null;
     _status = user == null ? AuthStatus.signedOut : AuthStatus.checking;

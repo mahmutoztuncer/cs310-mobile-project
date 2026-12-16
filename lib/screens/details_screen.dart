@@ -77,25 +77,24 @@ class _DetailsScreenState extends State<DetailsScreen> {
           child: provider.isLoading
               ? const CircularProgressIndicator()
               : Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  provider.error ??
-                      'This announcement no longer exists.',
-                  textAlign: TextAlign.center,
-                ),
-                if (provider.error != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton(
-                    onPressed: provider.listen,
-                    child: const Text('Try again'),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        provider.error ?? 'This announcement no longer exists.',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (provider.error != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton(
+                          onPressed: provider.listen,
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
+                ),
         ),
       );
     }
@@ -147,8 +146,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
                       children: [
                         Text(
                           'Posted by',
-                          style: AppTextStyles.caption
-                              .copyWith(color: colors.onSurfaceVariant),
+                          style: AppTextStyles.caption.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
                         Text(
                           a.creatorName,
@@ -175,17 +175,15 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              _ParticipantsSection(
-                joined: a.joinedCount,
-                capacity: a.capacity,
-              ),
+              _ParticipantsSection(joined: a.joinedCount, capacity: a.capacity),
               const SizedBox(height: AppSpacing.lg),
               const Text('Description', style: AppTextStyles.cardTitle),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 a.description,
-                style: AppTextStyles.body
-                    .copyWith(color: colors.onSurfaceVariant),
+                style: AppTextStyles.body.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -200,27 +198,32 @@ class _DetailsScreenState extends State<DetailsScreen> {
             width: double.infinity,
             height: 48,
             child: isOwner
-                ? const FilledButton(
-              onPressed: null,
-              child: Text('You created this announcement'),
-            )
+                ? FilledButton.icon(
+                    // The creator edits instead of joining. The create form
+                    // opens in edit mode when it receives an announcement.
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/create', arguments: a),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit announcement'),
+                  )
                 : joined
                 ? OutlinedButton(
-              onPressed: _busy ? null : () => _toggleJoin(a, uid),
-              child: const Text('Leave'),
-            )
+                    onPressed: _busy ? null : () => _toggleJoin(a, uid),
+                    child: const Text('Leave'),
+                  )
                 : FilledButton(
-              onPressed: (_busy || a.isFull)
-                  ? null
-                  : () => _toggleJoin(a, uid),
-              child: Text(a.isFull ? 'Full' : 'Join'),
-            ),
+                    onPressed: (_busy || a.isFull)
+                        ? null
+                        : () => _toggleJoin(a, uid),
+                    child: Text(a.isFull ? 'Full' : 'Join'),
+                  ),
           ),
         ),
       ),
     );
   }
 }
+
 /// One label/value pair shown in the info card.
 class _InfoRow {
   final String label;
@@ -256,8 +259,9 @@ class _InfoCard extends StatelessWidget {
                 children: [
                   Text(
                     rows[i].label,
-                    style: AppTextStyles.caption
-                        .copyWith(color: colors.onSurfaceVariant),
+                    style: AppTextStyles.caption.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(rows[i].value, style: AppTextStyles.cardTitle),
@@ -292,8 +296,9 @@ class _ParticipantsSection extends StatelessWidget {
             ),
             Text(
               '$joined/$capacity joined',
-              style: AppTextStyles.caption
-                  .copyWith(color: colors.onSurfaceVariant),
+              style: AppTextStyles.caption.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
