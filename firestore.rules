@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validProfile(data) {
+      let fields = ['fullName', 'studentId', 'email'];
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields)
+        && data.fullName is string
+        && data.fullName.matches('.*[^ ].*')
+        && data.studentId is string
+        && data.studentId.matches('[0-9]+')
+        && data.email is string;
+    }
+
+    match /users/{uid} {
+      function ownsProfile() {
+        return signedIn() && request.auth.uid == uid;
+      }
+
+      allow get: if ownsProfile();
+      allow create: if ownsProfile()
+        && validProfile(request.resource.data)
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if ownsProfile()
+        && validProfile(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['fullName', 'studentId']);
+    }
+
+    match /announcements/{id} {
+      function ownsAnnouncement() {
+        return request.auth.uid == resource.data.creatorId;
+      }
+
+      function validCapacity(data) {
+        return data.capacity is int
+          && data.capacity >= 2
+          && data.capacity <= 50
+          && data.participantIds is list
+          && data.participantIds.size() <= data.capacity;
+      }
+
+      function updatesOwnMembership() {
+        let before = resource.data.participantIds;
+        let after = request.resource.data.participantIds;
+        let uid = request.auth.uid;
+        return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['participantIds'])
+          && after is list
+          && (
+            (!(uid in before)
+              && before.size() < resource.data.capacity
+              && after == before.concat([uid]))
+            || (uid != resource.data.creatorId
+              && uid in before
+              && after == before.removeAll([uid]))
+          );
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.participantIds == [request.auth.uid]
+        && validCapacity(request.resource.data);
+      allow update: if signedIn()
+        && ((ownsAnnouncement()
+            && validCapacity(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['type', 'courseCode', 'title', 'description',
+                'capacity', 'location', 'dateTime']))
+          || updatesOwnMembership());
+      allow delete: if signedIn() && ownsAnnouncement();
+    }
+  }
+}

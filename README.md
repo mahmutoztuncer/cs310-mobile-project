@@ -10,7 +10,7 @@ CoSUtudy brings campus study sessions and course project announcements into one 
 
 ## Current development
 
-**Step 3 — Firebase data layer.** The app initializes Firebase on Android and iOS. Home reads announcements from Cloud Firestore, and the announcement data layer supports creation, editing, deletion, and transactional join and leave operations. Login, Sign Up, and Profile currently use the local demo account while Firebase Authentication and Firestore profile integration are in progress.
+**Step 3 — Firebase data layer.** Firebase Authentication handles signup, login, session restoration, and logout. Cloud Firestore stores user profiles, announcements, and participation. Home reads announcements from Firestore, and users can create, edit, join, leave, and delete announcements according to their role.
 
 ## App experience
 
@@ -21,16 +21,16 @@ CoSUtudy brings campus study sessions and course project announcements into one 
 | Announcement Details | View session or project information, participants, and available places, then join or leave |
 | Create Announcement | Enter a study session or project team request with a title, course, description, and capacity |
 | My Announcements | View created and joined announcements and manage owned posts |
-| Profile | View account information and access announcement activity |
+| Profile | View account information, edit your name and student ID, and access announcement activity |
 
-Study sessions also include a meeting location, date, and time. The intended participation flow supports direct joining and leaving, capacity limits, and closing or deleting owned announcements.
+Study sessions also include a meeting location, date, and time. The participation flow supports direct joining and leaving, capacity limits, and deleting owned announcements.
 
 ## Run the Flutter UI
 
 ### Requirements
 
 - **Flutter 3.47.7** (stable channel) with **Dart 3.13.5**. This is the version the team used to build and test the app.
-- Android Studio or Xcode with an emulator/simulator, or a connected supported device. Building for iOS requires macOS and Xcode.
+- Android Studio with an Android emulator, or a connected Android device. The team Firebase configuration targets Android.
 - Git.
 
 ### Steps
@@ -42,12 +42,10 @@ flutter --version   # verify that the bundled Dart SDK satisfies pubspec.yaml
 flutter doctor
 flutter pub get
 flutter devices
-flutter run
+flutter run -d emulator-5554  # replace with your Android device ID
 ```
 
-The app opens at the Log In screen. Enter an email ending in `@sabanciuniv.edu` and a non-empty password. Login validates the fields and opens the main navigation. Sign Up additionally validates a full name, a numeric student ID, a password of at least six characters, and password confirmation. Demo account data resets when the app restarts.
-
-The included Firebase client configuration points Android and iOS to the team project. The announcement screens require an internet connection to use Cloud Firestore.
+New users can sign up with a Sabancı University email, full name, numeric student ID, and password. Returning users can sign in with their registered email and password. An existing Firebase session is restored when the app opens. Firebase Authentication and Cloud Firestore require an internet connection.
 
 ### Check changes
 
@@ -58,7 +56,7 @@ flutter analyze
 flutter test
 ```
 
-The tests cover form validation, login navigation, sign-up/profile/logout flow, and a narrow dark layout.
+The tests cover form validation, authentication flows, profile editing, and a narrow dark layout.
 
 ## Code organization
 
@@ -68,14 +66,16 @@ The Flutter app uses the following structure.
 lib/
   main.dart          Application entry point and theme
   routes.dart        Named routes
-  models/            Announcement model and sample data
+  models/            Announcement and user profile models
+  providers/         Authentication, announcements, and theme state
+  services/          Firebase and Firestore access
   screens/           App screens and bottom-navigation shell
   utils/             Shared colors, text styles, spacing, and helpers
   widgets/           Reusable UI components
 fonts/               Poppins font files (custom app font)
 test/                Flutter tests
 android/             Android project
-ios/                 iOS project
+firestore.rules      Firestore access rules
 ```
 
 ## Team and responsibilities
@@ -94,7 +94,9 @@ The Step 2 coordinator is Ceylin Zeynep Yüksel. The responsibilities below foll
 
 The announcement provider reads and writes the Firestore `announcements` collection through the announcement service. Join and leave use transactions, and each announcement stores its participants as IDs.
 
-The user service provides profile creation, lookup, and updates at `users/{uid}`. The document ID is the Firebase Auth UID. The profile stores the user's full name, student ID, and university email. Firebase Auth will manage passwords and provide the UID to the registration and profile screens.
+The user service provides profile creation, lookup, and updates at `users/{uid}`. The document ID is the Firebase Auth UID. The profile stores the user's full name, student ID, and university email. Firebase Auth manages passwords and provides the UID to the registration and profile flows. Profile edits pass through AuthProvider and UserService, and the provider refreshes the visible account information after the write succeeds.
+
+[Firestore security rules](firestore.rules) restrict profile access to the account owner. Signed-in users can read announcements and manage their own participation. Announcement owners can edit and delete their posts.
 
 ## Project documents
 

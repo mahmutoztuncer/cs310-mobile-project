@@ -30,6 +30,7 @@ class TestAuthService extends Fake implements AuthService {
   RegistrationProfile? profile;
   FirebaseAuthException? signInError;
   bool failNextProfileWrite = false;
+  bool failNextProfileUpdate = false;
 
   @override
   User? currentUser;
@@ -71,6 +72,15 @@ class TestAuthService extends Fake implements AuthService {
       throw StateError('Profile write failed');
     }
     this.profile ??= profile;
+  }
+
+  @override
+  Future<void> updateProfile(String uid, RegistrationProfile profile) async {
+    if (uid != currentUser?.uid || failNextProfileUpdate) {
+      failNextProfileUpdate = false;
+      throw StateError('Profile update failed');
+    }
+    this.profile = profile;
   }
 }
 

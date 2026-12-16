@@ -99,6 +99,22 @@ class AuthProvider extends ChangeNotifier {
     await _loadSession(_service.currentUser);
   });
 
+  Future<void> updateProfile(RegistrationProfile profile) => _run(() async {
+    final uid = _user?.uid;
+    if (uid == null || _status != AuthStatus.signedIn) {
+      throw StateError('You must be signed in to edit your profile.');
+    }
+    final version = _sessionVersion;
+    final updated = (
+      fullName: profile.fullName.trim(),
+      studentId: profile.studentId.trim(),
+    );
+    await _service.updateProfile(uid, updated);
+    if (!_disposed && version == _sessionVersion) {
+      _profile = updated;
+    }
+  });
+
   Future<void> signOut() => _run(_service.signOut);
 
   Future<void> _run(Future<void> Function() action) async {

@@ -48,6 +48,13 @@ class AuthService {
         ),
       );
 
+  Future<void> updateProfile(String uid, RegistrationProfile profile) =>
+      _users.updateProfile(
+        uid,
+        fullName: profile.fullName,
+        studentId: profile.studentId,
+      );
+
   static String errorMessage(Object error, String fallback) {
     return switch (error is FirebaseAuthException ? error.code : null) {
       'invalid-credential' ||

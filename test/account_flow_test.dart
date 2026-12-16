@@ -103,6 +103,44 @@ void main() {
     expect(Navigator.of(tester.element(find.byType(Form))).canPop(), isFalse);
   });
 
+  testWidgets('Profile editing validates, retries and refreshes account info', (
+    tester,
+  ) async {
+    final auth = restoredTestAccount()..failNextProfileUpdate = true;
+    await tester.pumpWidget(await accountTestApp(auth: auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline).last);
+    await tester.pumpAndSettle();
+    final edit = find.text('Edit Profile');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    final save = find.text('Save Changes');
+    await tester.enterText(fields.at(0), '  Updated Student  ');
+    await tester.enterText(fields.at(1), 'abc');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a numeric student ID.'), findsOneWidget);
+
+    await tester.enterText(fields.at(1), ' 00123 ');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save your changes. Please try again.'),
+      findsOneWidget,
+    );
+    expect(auth.profile, testProfile);
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(auth.profile, (fullName: 'Updated Student', studentId: '00123'));
+    expect(find.text('Updated Student'), findsNWidgets(2));
+    expect(find.text('00123'), findsOneWidget);
+    expect(find.text('Profile updated.'), findsOneWidget);
+  });
+
   testWidgets('Narrow dark layout handles signup and back navigation', (
     tester,
   ) async {
