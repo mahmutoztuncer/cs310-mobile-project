@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/announcement.dart';
-import '../models/my_activity.dart';
+import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
+import '../services/announcement_exceptions.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
 import '../widgets/announcement_card.dart';
 
-/// Lists the announcements the demo user created and joined, in two tabs.
+/// Lists the signed-in user's announcements in two tabs: the ones they
+/// created and the ones they joined. Both lists come from
+/// AnnouncementProvider, so they always match Firestore.
 /// Created cards can be removed; joined cards can be left.
 class MyAnnouncementsScreen extends StatefulWidget {
   const MyAnnouncementsScreen({super.key});
@@ -44,8 +47,8 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
     return result ?? false; // tapping outside the dialog returns null
   }
 
-  void _showMessage(String text) {
-    ScaffoldMessenger.of(context)
+  void _showMessage(ScaffoldMessengerState messenger, String text) {
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
@@ -57,10 +60,18 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
       action: 'Remove',
     );
     if (!confirmed || !mounted) return;
-    setState(() {
-      sampleAnnouncements.removeWhere((x) => x.id == a.id);
-    });
-    _showMessage('Announcement removed.');
+
+    // Read these before the await: after it the screen may be closed.
+    final provider = context.read<AnnouncementProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.deleteAnnouncement(a.id);
+      // No setState: Firestore sends the updated list through the
+      // provider, and every screen showing it rebuilds.
+      _showMessage(messenger, 'Announcement removed.');
+    } catch (e) {
+      _showMessage(messenger, friendlyErrorMessage(e));
+    }
   }
 
   Future<void> _leave(Announcement a) async {
@@ -70,58 +81,91 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen> {
       action: 'Leave',
     );
     if (!confirmed || !mounted) return;
-    MyActivity.leave(a.id); // the ValueListenableBuilder rebuilds the lists
-    _showMessage('You left this announcement.');
+
+    final provider = context.read<AnnouncementProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final uid = context.read<AuthProvider>().uid ?? '';
+    try {
+      await provider.leaveAnnouncement(a.id, uid);
+      _showMessage(messenger, 'You left this announcement.');
+    } catch (e) {
+      _showMessage(messenger, friendlyErrorMessage(e));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = context.watch<AuthProvider>().uid;
-    // Rebuilds whenever the user joins or leaves an announcement.
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: MyActivity.joinedIds,
-      builder: (context, joinedIds, _) {
-        final created = sampleAnnouncements
-            .where((a) => a.creatorId == uid)
-            .toList();
-        final joined = sampleAnnouncements
-            .where((a) => joinedIds.contains(a.id))
-            .toList();
+    final uid = context.watch<AuthProvider>().uid ?? '';
+    final provider = context.watch<AnnouncementProvider>();
+    final created = provider.createdBy(uid);
+    final joined = provider.joinedBy(uid);
 
-        return DefaultTabController(
-          length: 2,
-          child: Scaffold(
-            appBar: AppBar(
-              title: const Text('My Announcements'),
-              centerTitle: true,
-              bottom: TabBar(
-                tabs: [
-                  Tab(text: 'Created (${created.length})'),
-                  Tab(text: 'Joined (${joined.length})'),
-                ],
-              ),
-            ),
-            body: TabBarView(
-              children: [
-                _AnnouncementList(
-                  items: created,
-                  actionLabel: 'Remove',
-                  onAction: _remove,
-                  emptyMessage: 'You haven\'t created any announcements yet.\n'
-                      'Tap + on Home to create one.',
-                ),
-                _AnnouncementList(
-                  items: joined,
-                  actionLabel: 'Leave',
-                  onAction: _leave,
-                  emptyMessage: 'You haven\'t joined any announcements yet.\n'
-                      'Browse Home to find a study session or team.',
-                ),
-              ],
-            ),
+    final Widget body;
+    if (provider.isLoading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (provider.error != null) {
+      body = _ErrorView(message: provider.error!, onRetry: provider.listen);
+    } else {
+      body = TabBarView(
+        children: [
+          _AnnouncementList(
+            items: created,
+            actionLabel: 'Remove',
+            onAction: _remove,
+            emptyMessage: 'You haven\'t created any announcements yet.\n'
+                'Tap + on Home to create one.',
           ),
-        );
-      },
+          _AnnouncementList(
+            items: joined,
+            actionLabel: 'Leave',
+            onAction: _leave,
+            emptyMessage: 'You haven\'t joined any announcements yet.\n'
+                'Browse Home to find a study session or team.',
+          ),
+        ],
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('My Announcements'),
+          centerTitle: true,
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Created (${created.length})'),
+              Tab(text: 'Joined (${joined.length})'),
+            ],
+          ),
+        ),
+        body: body,
+      ),
+    );
+  }
+}
+
+/// Shown when the announcements could not be loaded.
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
     );
   }
 }
