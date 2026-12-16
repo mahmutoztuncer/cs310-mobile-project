@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import 'account_widgets.dart';
-import '../models/my_activity.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
 
@@ -103,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
                           Expanded(
                             child: _activity(
                               context,
-                              MyActivity.joinedIds.value.length,
+                              announcements.joinedBy(auth.uid ?? '').length,
                               'Joined',
                             ),
                           ),
