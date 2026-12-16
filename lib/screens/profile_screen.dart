@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'account_widgets.dart';
+import 'edit_profile_dialog.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
 
@@ -51,8 +52,9 @@ class ProfileScreen extends StatelessWidget {
                       Text(
                         name,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -84,6 +86,27 @@ class ProfileScreen extends StatelessWidget {
                             _information(context, 'University Email', email),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed:
+                            auth.isBusy || auth.status != AuthStatus.signedIn
+                            ? null
+                            : () async {
+                                final saved = await showDialog<bool>(
+                                  context: context,
+                                  builder: (_) => EditProfileDialog(auth: auth),
+                                );
+                                if (saved == true && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Profile updated.'),
+                                    ),
+                                  );
+                                }
+                              },
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit Profile'),
                       ),
                       const SizedBox(height: 28),
                       const Text(
@@ -188,8 +211,9 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 Text(
                   '$count',
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(label),
