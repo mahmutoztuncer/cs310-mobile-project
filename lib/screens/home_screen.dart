@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/filter_service.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
 import '../widgets/announcement_card.dart';
@@ -48,31 +48,16 @@ class _HomeScreenState extends State<HomeScreen> {
     loadFilter();
   }
 
+  final _filterService = FilterService();
+
   // load the last selected filter
-  void loadFilter() async {
-    final prefs = await SharedPreferences.getInstance();
-    String? saved = prefs.getString('homeFilter');
-    if (!mounted) return;
-    setState(() {
-      if (saved == 'studySession') {
-        _selectedType = AnnouncementType.studySession;
-      } else if (saved == 'projectTeam') {
-        _selectedType = AnnouncementType.projectTeam;
-      } else {
-        _selectedType = null;
-      }
-    });
+  Future<void> loadFilter() async {
+    final saved = await _filterService.load();
+    if (mounted) setState(() => _selectedType = saved);
   }
 
   // save the filter when user selects a chip
-  void saveFilter(AnnouncementType? type) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (type == null) {
-      await prefs.setString('homeFilter', 'all');
-    } else {
-      await prefs.setString('homeFilter', type.name);
-    }
-  }
+  void saveFilter(AnnouncementType? type) => _filterService.save(type);
 
   @override
   void dispose() {
