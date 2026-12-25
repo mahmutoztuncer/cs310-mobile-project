@@ -198,6 +198,9 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       final write = editing != null
           ? provider.updateAnnouncement(announcement)
           : provider.createAnnouncement(announcement);
+      // The write is already queued, so the draft is finished. Clearing it
+      // now avoids a duplicate if the app closes before the server answers.
+      if (editing == null) _drafts.clear(uid);
       // Offline, Firestore keeps the write on the device and the Future only
       // completes once the server answers, so we do not wait forever.
       var isPending = false;
@@ -205,7 +208,6 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
         const Duration(seconds: 8),
         onTimeout: () => isPending = true,
       );
-      if (editing == null) await _drafts.clear(uid);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -222,7 +224,10 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not save. Please try again.')),
       );
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _saveDraft(); // the write failed, so keep what the user typed
+      }
     }
   }
 
