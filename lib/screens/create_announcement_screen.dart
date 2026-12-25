@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
+import '../services/draft_service.dart';
 import '../utils/spacing.dart';
 import '../widgets/announcement_type_selector.dart';
 import '../widgets/date_time_form_field.dart';
@@ -46,6 +47,12 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
 
   bool get _isEdit => _editing != null;
 
+  // Unfinished form, only used in create mode.
+  final _drafts = const DraftService();
+  String? _draftUid;
+  DateTime? _draftDate;
+  bool _isLoadingDraft = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -60,7 +67,52 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       _descCtrl.text = args.description;
       _locationCtrl.text = args.location ?? '';
       _capacityCtrl.text = args.capacity.toString();
+    } else {
+      _draftUid = context.read<AuthProvider>().uid;
+      if (_draftUid != null) {
+        _isLoadingDraft = true;
+        _restoreDraft(_draftUid!);
+      }
     }
+  }
+
+  // ---- draft --------------------------------------------------------------
+
+  Future<void> _restoreDraft(String uid) async {
+    final draft = await _drafts.load(uid);
+    if (!mounted) return;
+    setState(() {
+      if (draft != null) {
+        _type = draft.type;
+        _courseCtrl.text = draft.courseCode;
+        _titleCtrl.text = draft.title;
+        _descCtrl.text = draft.description;
+        _locationCtrl.text = draft.location;
+        _capacityCtrl.text = draft.capacity;
+        _draftDate = draft.dateTime;
+      }
+      _isLoadingDraft = false;
+    });
+  }
+
+  void _saveDraft() {
+    final uid = _draftUid;
+    if (uid == null || _isSaving) return;
+    // The date field is not on screen for project teams, so keep its value.
+    final dateField = _dateKey.currentState;
+    if (dateField != null) _draftDate = dateField.value;
+    _drafts.save(
+      uid,
+      AnnouncementDraft(
+        type: _type,
+        courseCode: _courseCtrl.text,
+        title: _titleCtrl.text,
+        description: _descCtrl.text,
+        location: _locationCtrl.text,
+        capacity: _capacityCtrl.text,
+        dateTime: _draftDate,
+      ),
+    );
   }
 
   bool get _isStudy => _type == AnnouncementType.studySession;
@@ -147,6 +199,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
         await provider.updateAnnouncement(announcement);
       } else {
         await provider.createAnnouncement(announcement);
+        await _drafts.clear(uid);
       }
       messenger.showSnackBar(
         SnackBar(
@@ -173,7 +226,9 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Announcement' : 'Create Announcement'),
       ),
-      body: SafeArea(
+      body: _isLoadingDraft
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: SingleChildScrollView(
@@ -181,6 +236,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Form(
               key: _formKey,
+              onChanged: _saveDraft,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -195,7 +251,10 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
                   const SizedBox(height: AppSpacing.md),
                   AnnouncementTypeSelector(
                     initialValue: _type,
-                    onChanged: (t) => setState(() => _type = t),
+                    onChanged: (t) {
+                      setState(() => _type = t);
+                      _saveDraft();
+                    },
                   ),
                   const SizedBox(height: AppSpacing.md),
                   LabeledTextField(
@@ -254,7 +313,10 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
                   ),
                   if (_isStudy) ...[
                     const SizedBox(height: AppSpacing.md),
-                    DateTimeFormField(key: _dateKey, initialValue: _editing?.dateTime),
+                    DateTimeFormField(
+                      key: _dateKey,
+                      initialValue: _editing?.dateTime ?? _draftDate,
+                    ),
                   ],
                   const SizedBox(height: AppSpacing.md * 1.5),
                   SizedBox(
