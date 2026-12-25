@@ -195,22 +195,30 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
     final provider = context.read<AnnouncementProvider>();
     setState(() => _isSaving = true);
     try {
-      if (editing != null) {
-        await provider.updateAnnouncement(announcement);
-      } else {
-        await provider.createAnnouncement(announcement);
-        await _drafts.clear(uid);
-      }
+      final write = editing != null
+          ? provider.updateAnnouncement(announcement)
+          : provider.createAnnouncement(announcement);
+      // Offline, Firestore keeps the write on the device and the Future only
+      // completes once the server answers, so we do not wait forever.
+      var isPending = false;
+      await write.timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => isPending = true,
+      );
+      if (editing == null) await _drafts.clear(uid);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            editing != null ? 'Announcement updated' : 'Announcement created',
+            isPending
+                ? 'No connection. Your changes will sync when you are online.'
+                : editing != null
+                    ? 'Announcement updated'
+                    : 'Announcement created',
           ),
         ),
       );
       if (mounted) Navigator.pop(context);
-    } catch (e) {
-      debugPrint('Save announcement failed: $e');
+    } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not save. Please try again.')),
       );
