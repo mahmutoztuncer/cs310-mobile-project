@@ -201,7 +201,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       // Offline, Firestore keeps the write on the device and the Future only
       // completes once the server answers, so we do not wait forever.
       var isPending = false;
-      await write.timeout(
+      await write.then<void>((_) {}).timeout(
         const Duration(seconds: 8),
         onTimeout: () => isPending = true,
       );
