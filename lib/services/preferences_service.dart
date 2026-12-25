@@ -10,11 +10,11 @@ class PreferencesService {
   /// Returns the saved int for [key], or [fallback] if it is missing,
   /// not an int, or outside [min]..[max].
   Future<int> readInt(
-      String key, {
-        required int fallback,
-        int? min,
-        int? max,
-      }) async {
+    String key, {
+    required int fallback,
+    int? min,
+    int? max,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.get(key);
@@ -30,10 +30,10 @@ class PreferencesService {
   /// Returns the saved string for [key], or [fallback] if it is missing,
   /// not a string, or not one of [allowed] (when given).
   Future<String> readString(
-      String key, {
-        required String fallback,
-        Set<String>? allowed,
-      }) async {
+    String key, {
+    required String fallback,
+    Set<String>? allowed,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.get(key);
