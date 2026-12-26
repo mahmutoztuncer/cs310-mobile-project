@@ -78,7 +78,7 @@ class AnnouncementProvider extends ChangeNotifier {
   Future<void> leaveAnnouncement(String id, String uid) =>
       _service.leaveAnnouncement(id, uid);
 
-  Future<void> deleteAnnouncement(String id) =>
+  Future<bool> deleteAnnouncement(String id) =>
       _service.deleteAnnouncement(id);
 
   @override
