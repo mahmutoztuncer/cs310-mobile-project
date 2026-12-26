@@ -31,6 +31,7 @@ class TestAuthService extends Fake implements AuthService {
   FirebaseAuthException? signInError;
   bool failNextProfileWrite = false;
   bool failNextProfileUpdate = false;
+  Future<void> Function()? onClearSessionCache;
 
   @override
   User? currentUser;
@@ -60,6 +61,11 @@ class TestAuthService extends Fake implements AuthService {
   Future<void> signOut() async {
     currentUser = null;
     _changes.add(null);
+  }
+
+  @override
+  Future<void> clearSessionCache() async {
+    await onClearSessionCache?.call();
   }
 
   @override
