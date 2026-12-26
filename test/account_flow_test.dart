@@ -103,6 +103,69 @@ void main() {
     expect(Navigator.of(tester.element(find.byType(Form))).canPop(), isFalse);
   });
 
+  testWidgets(
+    'Login validates malformed email and allows retry after timeout',
+    (tester) async {
+      final auth = TestAuthService(profile: testProfile)..stallSignIn = true;
+      await tester.pumpWidget(await accountTestApp(auth: auth));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      final submit = find.byType(FilledButton);
+      await tester.enterText(fields.at(0), 'student@@sabanciuniv.edu');
+      await tester.enterText(fields.at(1), 'secret123');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your Sabancı University email.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+
+      await tester.enterText(fields.at(0), 'student@sabanciuniv.edu');
+      await tester.tap(submit);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.text('Check your connection and try again.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+
+      auth.stallSignIn = false;
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNavigationBar), findsOneWidget);
+    },
+  );
+
+  testWidgets('Sign up keeps the form editable after a network timeout', (
+    tester,
+  ) async {
+    final auth = TestAuthService()..stallSignUp = true;
+    await tester.pumpWidget(await accountTestApp(auth: auth));
+    await tester.pumpAndSettle();
+    final signUp = find.widgetWithText(TextButton, 'Sign Up');
+    await tester.ensureVisible(signUp);
+    await tester.tap(signUp);
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), testProfile.fullName);
+    await tester.enterText(fields.at(1), testProfile.studentId);
+    await tester.enterText(fields.at(2), 'student@sabanciuniv.edu');
+    await tester.enterText(fields.at(3), 'secret123');
+    await tester.enterText(fields.at(4), 'secret123');
+    final submit = find.byType(FilledButton);
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(
+      tester.widget<TextFormField>(fields.at(2)).controller!.text,
+      'student@sabanciuniv.edu',
+    );
+  });
+
   testWidgets('Profile editing validates, retries and refreshes account info', (
     tester,
   ) async {

@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
+
 import '../services/auth_service.dart';
 
 enum AuthStatus { checking, signedOut, needsProfile, signedIn, unavailable }
@@ -11,6 +13,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   final AuthService _service;
+  static const _requestTimeout = Duration(seconds: 15);
   StreamSubscription<User?>? _subscription;
   AuthStatus _status = AuthStatus.checking;
   User? _user;
@@ -51,7 +54,9 @@ class AuthProvider extends ChangeNotifier {
     if (user == null) return;
 
     try {
-      final profile = await _service.readProfile(user.uid);
+      final profile = await _service
+          .readProfile(user.uid)
+          .timeout(_requestTimeout);
       if (_disposed || version != _sessionVersion) return;
       _profile = profile;
       _status = profile == null ? AuthStatus.needsProfile : AuthStatus.signedIn;
@@ -69,8 +74,11 @@ class AuthProvider extends ChangeNotifier {
     if (!_disposed) _listen();
   }
 
-  Future<void> signIn(String email, String password) =>
-      _run(() => _service.signIn(email.trim().toLowerCase(), password));
+  Future<void> signIn(String email, String password) => _run(
+    () => _service
+        .signIn(email.trim().toLowerCase(), password)
+        .timeout(_requestTimeout),
+  );
 
   Future<void> signUp(
     String email,
@@ -79,9 +87,11 @@ class AuthProvider extends ChangeNotifier {
   ) => _run(() async {
     _registering = true;
     try {
-      final user = await _service.signUp(email.trim().toLowerCase(), password);
+      final user = await _service
+          .signUp(email.trim().toLowerCase(), password)
+          .timeout(_requestTimeout);
       try {
-        await _service.createProfile(user, profile);
+        await _service.createProfile(user, profile).timeout(_requestTimeout);
       } catch (_) {
         // The Firebase account already exists. The gate allows profile recovery.
       }
@@ -95,7 +105,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> completeProfile(RegistrationProfile profile) => _run(() async {
     final user = _user;
     if (user == null) return;
-    await _service.createProfile(user, profile);
+    await _service.createProfile(user, profile).timeout(_requestTimeout);
     await _loadSession(_service.currentUser);
   });
 
