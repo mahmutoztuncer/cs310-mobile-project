@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cosutudy/main.dart';
-import 'package:cosutudy/models/announcement.dart';
 import 'package:cosutudy/providers/announcement_provider.dart';
 import 'package:cosutudy/providers/auth_provider.dart';
 import 'package:cosutudy/providers/theme_provider.dart';
@@ -92,7 +91,8 @@ class TestAuthService extends Fake implements AuthService {
 
 class _TestAnnouncementService extends Fake implements AnnouncementService {
   @override
-  Stream<List<Announcement>> watchAnnouncements() => Stream.value([]);
+  Stream<AnnouncementFeed> watchAnnouncements() =>
+      Stream.value((items: [], fromCache: false));
 }
 
 const testProfile = (fullName: 'Test Student', studentId: '34567');
