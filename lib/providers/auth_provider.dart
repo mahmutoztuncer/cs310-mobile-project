@@ -1,9 +1,18 @@
 import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
+
 import '../services/auth_service.dart';
 
-enum AuthStatus { checking, signedOut, needsProfile, signedIn, unavailable }
+enum AuthStatus {
+  checking,
+  signedOut,
+  needsProfile,
+  signedIn,
+  unavailable,
+  cacheCleanupFailed,
+}
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider(this._service) {
@@ -46,9 +55,21 @@ class AuthProvider extends ChangeNotifier {
     final version = ++_sessionVersion;
     _user = user;
     _profile = null;
-    _status = user == null ? AuthStatus.signedOut : AuthStatus.checking;
+    _status = AuthStatus.checking;
     _notify();
-    if (user == null) return;
+    if (user == null) {
+      // Also runs on a signed-out launch if the app was closed during logout.
+      try {
+        await _service.clearSessionCache();
+        if (_disposed || version != _sessionVersion) return;
+        _status = AuthStatus.signedOut;
+      } catch (_) {
+        if (_disposed || version != _sessionVersion) return;
+        _status = AuthStatus.cacheCleanupFailed;
+      }
+      _notify();
+      return;
+    }
 
     try {
       final profile = await _service.readProfile(user.uid);
@@ -63,6 +84,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> retrySession() async {
+    if (_status == AuthStatus.cacheCleanupFailed) {
+      await _loadSession(null);
+      return;
+    }
     _status = AuthStatus.checking;
     _notify();
     await _subscription?.cancel();

@@ -8,6 +8,12 @@ class UserService {
 
   final FirebaseFirestore _db;
 
+  /// Drops local documents and queued writes before another account can sign in.
+  Future<void> clearSessionCache() async {
+    await _db.terminate();
+    await _db.clearPersistence();
+  }
+
   DocumentReference<Map<String, dynamic>> _profile(String uid) =>
       _db.collection('users').doc(uid);
 
@@ -34,7 +40,7 @@ class UserService {
     String uid, {
     required String fullName,
     required String studentId,
-  }) => _profile(
-    uid,
-  ).update({'fullName': fullName.trim(), 'studentId': studentId.trim()});
+  }) =>
+      _profile(uid)
+          .update({'fullName': fullName.trim(), 'studentId': studentId.trim()});
 }

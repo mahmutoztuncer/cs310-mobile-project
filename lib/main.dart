@@ -55,7 +55,8 @@ class CoSUtudyApp extends StatelessWidget {
         AuthStatus.signedOut => const LoginScreen(),
         AuthStatus.needsProfile => const SignUpScreen(profileOnly: true),
         AuthStatus.signedIn => const MainShell(),
-        AuthStatus.unavailable => const _SessionError(),
+        AuthStatus.unavailable ||
+        AuthStatus.cacheCleanupFailed => const _SessionError(),
       },
       routes: switch (status) {
         AuthStatus.signedIn => {
@@ -92,7 +93,11 @@ class _SessionError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Could not load your account. Check your connection.'),
+              Text(
+                auth.status == AuthStatus.cacheCleanupFailed
+                    ? 'Could not clear local account data. Tap Retry.'
+                    : 'Could not load your account. Check your connection.',
+              ),
               FilledButton(
                 onPressed: auth.retrySession,
                 child: const Text('Retry'),
