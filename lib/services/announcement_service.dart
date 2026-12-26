@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../models/announcement.dart';
 import 'announcement_exceptions.dart';
 
@@ -7,7 +8,7 @@ import 'announcement_exceptions.dart';
 /// which uses this service.
 class AnnouncementService {
   AnnouncementService({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
 
@@ -26,9 +27,11 @@ class AnnouncementService {
     return _collection
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Announcement.fromMap(doc.id, doc.data()))
-            .toList());
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Announcement.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
   }
 
   /// Adds a new document; Firestore generates the id.
