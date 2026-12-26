@@ -121,10 +121,13 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
     final provider = context.read<AnnouncementProvider>();
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await provider.deleteAnnouncement(a.id);
+      final synced = await provider.deleteAnnouncement(a.id);
       // No setState: Firestore sends the updated list through the
       // provider, and every screen showing it rebuilds.
-      _showMessage(messenger, 'Announcement removed.');
+      _showMessage(
+        messenger,
+        synced ? 'Announcement removed.' : 'No connection. It will be removed for everyone when you are back online.',
+      );
     } catch (e) {
       _showMessage(messenger, friendlyErrorMessage(e));
     }
