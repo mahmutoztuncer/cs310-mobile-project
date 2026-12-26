@@ -126,7 +126,7 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
       // provider, and every screen showing it rebuilds.
       _showMessage(
         messenger,
-        synced ? 'Announcement removed.' : 'No connection. It will be removed for everyone when you are back online.',
+        synced ? 'Announcement removed.' : 'You seem to be offline. It will be removed for everyone once you are back online.',
       );
     } catch (e) {
       _showMessage(messenger, friendlyErrorMessage(e));
