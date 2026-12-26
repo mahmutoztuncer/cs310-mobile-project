@@ -11,6 +11,11 @@ class AnnouncementService {
 
   final FirebaseFirestore _db;
 
+  /// How long a delete waits for the server. Offline, Firestore removes
+  /// the document on the device at once but only completes the Future
+  /// when the server answers, so we stop waiting after this.
+  static const _serverTimeout = Duration(seconds: 8);
+
   CollectionReference<Map<String, dynamic>> get _collection =>
       _db.collection('announcements');
 
@@ -83,5 +88,13 @@ class AnnouncementService {
 
   /// Deletes an announcement document. Participants are stored inside
   /// the document (participantIds), so nothing else needs to be removed.
-  Future<void> deleteAnnouncement(String id) => _collection.doc(id).delete();
+  ///
+  /// Returns true once the server has confirmed the delete, or false if
+  /// it did not answer in time (offline): the delete is then kept on the
+  /// device and sent when the connection is back.
+  Future<bool> deleteAnnouncement(String id) => _collection
+      .doc(id)
+      .delete()
+      .then((_) => true)
+      .timeout(_serverTimeout, onTimeout: () => false);
 }
