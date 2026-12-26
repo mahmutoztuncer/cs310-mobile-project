@@ -31,6 +31,8 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  Future<void> clearSessionCache() => _users.clearSessionCache();
+
   Future<RegistrationProfile?> readProfile(String uid) async {
     final user = await _users.getUser(uid);
     return user == null
