@@ -1,5 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart'
-    show FirebaseAuth, FirebaseAuthException, User;
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth, User;
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 
 import '../models/user_model.dart';
 import 'user_service.dart';
@@ -56,14 +58,19 @@ class AuthService {
       );
 
   static String errorMessage(Object error, String fallback) {
-    return switch (error is FirebaseAuthException ? error.code : null) {
+    if (error is TimeoutException) {
+      return 'Check your connection and try again.';
+    }
+    return switch (error is FirebaseException ? error.code : null) {
       'invalid-credential' ||
       'user-not-found' ||
       'wrong-password' => 'The email or password is incorrect.',
       'email-already-in-use' => 'An account already exists with this email.',
       'weak-password' => 'Choose a stronger password.',
       'invalid-email' => 'Enter a valid university email.',
-      'network-request-failed' => 'Check your connection and try again.',
+      'network-request-failed' ||
+      'unavailable' ||
+      'deadline-exceeded' => 'Check your connection and try again.',
       'too-many-requests' => 'Too many attempts. Please try again later.',
       'user-disabled' => 'This account has been disabled.',
       'operation-not-allowed' =>

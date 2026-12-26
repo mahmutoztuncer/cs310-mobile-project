@@ -29,6 +29,8 @@ class TestAuthService extends Fake implements AuthService {
   final _changes = StreamController<User?>.broadcast(sync: true);
   RegistrationProfile? profile;
   FirebaseAuthException? signInError;
+  bool stallSignIn = false;
+  bool stallSignUp = false;
   bool failNextProfileWrite = false;
   bool failNextProfileUpdate = false;
 
@@ -43,6 +45,7 @@ class TestAuthService extends Fake implements AuthService {
 
   @override
   Future<void> signIn(String email, String password) async {
+    if (stallSignIn) return Completer<void>().future;
     if (signInError case final error?) throw error;
     currentUser = _TestUser(email);
     _changes.add(currentUser);
@@ -50,6 +53,7 @@ class TestAuthService extends Fake implements AuthService {
 
   @override
   Future<User> signUp(String email, String password) async {
+    if (stallSignUp) return Completer<User>().future;
     final user = _TestUser(email);
     currentUser = user;
     _changes.add(user);
