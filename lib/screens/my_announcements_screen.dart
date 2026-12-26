@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/announcement.dart';
 import '../providers/announcement_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/announcement_exceptions.dart';
+import '../services/preferences_service.dart';
 import '../utils/spacing.dart';
 import '../utils/text_styles.dart';
 import '../widgets/announcement_card.dart';
@@ -34,8 +34,9 @@ class MyAnnouncementsScreen extends StatefulWidget {
 class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
     with SingleTickerProviderStateMixin {
   // Remembers which tab (Created or Joined) the user had open last time,
-  // using Shared Preferences so it survives closing the app.
+  // through PreferencesService, so it survives closing the app.
   static const _tabKey = 'myAnnouncementsTab';
+  final _prefs = const PreferencesService();
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
   @override
@@ -61,23 +62,19 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
   }
 
   Future<void> _restoreTab() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getInt(_tabKey) ?? 0;
-      if (mounted && saved >= 0 && saved < _tabs.length) _tabs.index = saved;
-    } catch (_) {
-      // If the setting cannot be read, the screen opens on Created.
-    }
+    // An invalid saved value falls back to Created (0).
+    final saved = await _prefs.readInt(
+      _tabKey,
+      fallback: 0,
+      min: 0,
+      max: _tabs.length - 1,
+    );
+    if (mounted) _tabs.index = saved;
   }
 
   Future<void> _saveTab() async {
     if (_tabs.indexIsChanging) return; // save once the switch has finished
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_tabKey, _tabs.index);
-    } catch (_) {
-      // Not saving the tab is harmless.
-    }
+    await _prefs.writeInt(_tabKey, _tabs.index);
   }
 
   /// Shows a confirmation dialog and returns true only if the user confirms.
