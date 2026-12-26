@@ -15,15 +15,19 @@ class AnnouncementProvider extends ChangeNotifier {
   }
 
   final AnnouncementService _service;
-  StreamSubscription<List<Announcement>>? _subscription;
+  StreamSubscription<AnnouncementFeed>? _subscription;
 
   List<Announcement> _announcements = [];
   bool _isLoading = true;
   String? _error;
+  bool _isOffline = false;
 
   List<Announcement> get announcements => List.unmodifiable(_announcements);
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  /// True while the list comes from the device cache, so it may be out of date.
+  bool get isOffline => _isOffline;
 
   Announcement? byId(String id) {
     for (final a in _announcements) {
@@ -50,14 +54,14 @@ class AnnouncementProvider extends ChangeNotifier {
     notifyListeners();
 
     _subscription = _service.watchAnnouncements().listen(
-      (list) {
-        _announcements = list;
+          (feed) {
+        _announcements = feed.items;
+        _isOffline = feed.fromCache;
         _isLoading = false;
         _error = null;
         notifyListeners();
       },
-      onError: (Object e) {
-        debugPrint('AnnouncementProvider: $e');
+      onError: (Object _) {
         _isLoading = false;
         _error = 'Could not load announcements. Check your connection.';
         notifyListeners();
