@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../models/announcement.dart';
 import '../services/announcement_service.dart';
 
@@ -10,7 +12,7 @@ import '../services/announcement_service.dart';
 /// all read from here, so a change on one screen appears on the others.
 class AnnouncementProvider extends ChangeNotifier {
   AnnouncementProvider({AnnouncementService? service})
-      : _service = service ?? AnnouncementService() {
+    : _service = service ?? AnnouncementService() {
     listen();
   }
 
@@ -64,6 +66,7 @@ class AnnouncementProvider extends ChangeNotifier {
       },
     );
   }
+
   Future<void> createAnnouncement(Announcement announcement) =>
       _service.createAnnouncement(announcement);
 
@@ -78,8 +81,7 @@ class AnnouncementProvider extends ChangeNotifier {
   Future<void> leaveAnnouncement(String id, String uid) =>
       _service.leaveAnnouncement(id, uid);
 
-  Future<void> deleteAnnouncement(String id) =>
-      _service.deleteAnnouncement(id);
+  Future<bool> deleteAnnouncement(String id) => _service.deleteAnnouncement(id);
 
   @override
   void dispose() {
