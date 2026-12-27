@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../models/announcement.dart';
 import 'announcement_exceptions.dart';
 
@@ -10,9 +11,15 @@ typedef AnnouncementFeed = ({List<Announcement> items, bool fromCache});
 /// which uses this service.
 class AnnouncementService {
   AnnouncementService({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
+
+  /// How long a delete waits for the server. Online it usually answers
+  /// in well under a second. Offline, Firestore removes the document on
+  /// the device at once but only completes the Future when the server
+  /// answers, so after this we tell the user it will finish later.
+  static const _serverTimeout = Duration(seconds: 3);
 
   CollectionReference<Map<String, dynamic>> get _collection =>
       _db.collection('announcements');
@@ -23,6 +30,7 @@ class AnnouncementService {
   Stream<AnnouncementFeed> watchAnnouncements() {
     return _collection
         .orderBy('createdAt', descending: true)
+
         .snapshots(includeMetadataChanges: true)
         .map((snapshot) => (
     items: snapshot.docs
@@ -89,5 +97,13 @@ class AnnouncementService {
 
   /// Deletes an announcement document. Participants are stored inside
   /// the document (participantIds), so nothing else needs to be removed.
-  Future<void> deleteAnnouncement(String id) => _collection.doc(id).delete();
+  ///
+  /// Returns true once the server has confirmed the delete, or false if
+  /// it did not answer in time (offline): the delete is then kept on the
+  /// device and sent when the connection is back.
+  Future<bool> deleteAnnouncement(String id) => _collection
+      .doc(id)
+      .delete()
+      .then((_) => true)
+      .timeout(_serverTimeout, onTimeout: () => false);
 }
