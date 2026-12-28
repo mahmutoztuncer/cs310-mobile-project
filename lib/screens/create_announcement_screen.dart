@@ -81,6 +81,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
   Future<void> _restoreDraft(String uid) async {
     final draft = await _drafts.load(uid);
     if (!mounted) return;
+
     setState(() {
       if (draft != null) {
         _type = draft.type;
@@ -93,6 +94,11 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       }
       _isLoadingDraft = false;
     });
+
+    if (draft != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Draft restored')));
+    }
   }
 
   void _saveDraft() {
@@ -204,18 +210,20 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       // Offline, Firestore keeps the write on the device and the Future only
       // completes once the server answers, so we do not wait forever.
       var isPending = false;
-      await write.then<void>((_) {}).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => isPending = true,
-      );
+      await write
+          .then<void>((_) {})
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () => isPending = true,
+          );
       messenger.showSnackBar(
         SnackBar(
           content: Text(
             isPending
                 ? 'No connection. Your changes will sync when you are online.'
                 : editing != null
-                    ? 'Announcement updated'
-                    : 'Announcement created',
+                ? 'Announcement updated'
+                : 'Announcement created',
           ),
         ),
       );
@@ -242,121 +250,123 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       body: _isLoadingDraft
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
-        child: GestureDetector(
-          onTap: () => FocusScope.of(context).unfocus(),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Form(
-              key: _formKey,
-              onChanged: _saveDraft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LabeledTextField(
-                    label: 'Course Code',
-                    hint: 'e.g. CS310',
-                    controller: _courseCtrl,
-                    validator: _validateCourse,
-                    textCapitalization: TextCapitalization.characters,
-                    textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AnnouncementTypeSelector(
-                    initialValue: _type,
-                    onChanged: (t) {
-                      setState(() => _type = t);
-                      _saveDraft();
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  LabeledTextField(
-                    label: 'Announcement Title',
-                    hint: 'e.g. Flutter widgets review',
-                    controller: _titleCtrl,
-                    validator: _validateTitle,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  LabeledTextField(
-                    label: 'Description',
-                    hint: 'Describe your study session or project team...',
-                    controller: _descCtrl,
-                    validator: _validateDescription,
-                    maxLines: 5,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  // Location (study sessions only) + capacity side by side.
-                  // Expanded keeps this overflow-safe on narrow phones.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_isStudy) ...[
-                        Expanded(
-                          flex: 3,
-                          child: LabeledTextField(
-                            label: 'Location',
-                            hint: 'e.g. IC Library',
-                            controller: _locationCtrl,
-                            validator: _validateLocation,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
-                          ),
+              child: GestureDetector(
+                onTap: () => FocusScope.of(context).unfocus(),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Form(
+                    key: _formKey,
+                    onChanged: _saveDraft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LabeledTextField(
+                          label: 'Course Code',
+                          hint: 'e.g. CS310',
+                          controller: _courseCtrl,
+                          validator: _validateCourse,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.next,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                      ],
-                      Expanded(
-                        flex: 2,
-                        child: LabeledTextField(
-                          label: 'Max Participants',
-                          hint: 'e.g. 4',
-                          controller: _capacityCtrl,
-                          validator: _validateCapacity,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(2),
+                        const SizedBox(height: AppSpacing.md),
+                        AnnouncementTypeSelector(
+                          initialValue: _type,
+                          onChanged: (t) {
+                            setState(() => _type = t);
+                            _saveDraft();
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        LabeledTextField(
+                          label: 'Announcement Title',
+                          hint: 'e.g. Flutter widgets review',
+                          controller: _titleCtrl,
+                          validator: _validateTitle,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        LabeledTextField(
+                          label: 'Description',
+                          hint:
+                              'Describe your study session or project team...',
+                          controller: _descCtrl,
+                          validator: _validateDescription,
+                          maxLines: 5,
+                          keyboardType: TextInputType.multiline,
+                          textCapitalization: TextCapitalization.sentences,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        // Location (study sessions only) + capacity side by side.
+                        // Expanded keeps this overflow-safe on narrow phones.
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_isStudy) ...[
+                              Expanded(
+                                flex: 3,
+                                child: LabeledTextField(
+                                  label: 'Location',
+                                  hint: 'e.g. IC Library',
+                                  controller: _locationCtrl,
+                                  validator: _validateLocation,
+                                  textCapitalization: TextCapitalization.words,
+                                  textInputAction: TextInputAction.next,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                            ],
+                            Expanded(
+                              flex: 2,
+                              child: LabeledTextField(
+                                label: 'Max Participants',
+                                hint: 'e.g. 4',
+                                controller: _capacityCtrl,
+                                validator: _validateCapacity,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(2),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  if (_isStudy) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    DateTimeFormField(
-                      key: _dateKey,
-                      initialValue: _editing?.dateTime ?? _draftDate,
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.md * 1.5),
-                  SizedBox(
-                    height: 44,
-                    child: FilledButton(
-                      onPressed: _isSaving ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                        if (_isStudy) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          DateTimeFormField(
+                            key: _dateKey,
+                            initialValue: _editing?.dateTime ?? _draftDate,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.md * 1.5),
+                        SizedBox(
+                          height: 44,
+                          child: FilledButton(
+                            onPressed: _isSaving ? null : _submit,
+                            style: FilledButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(
+                              _isSaving
+                                  ? 'Saving...'
+                                  : _isEdit
+                                  ? 'Save Changes'
+                                  : 'Create Announcement',
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        _isSaving
-                            ? 'Saving...'
-                            : _isEdit
-                                ? 'Save Changes'
-                                : 'Create Announcement',
-                      ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
