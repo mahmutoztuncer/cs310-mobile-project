@@ -37,6 +37,9 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
   // through PreferencesService, so it survives closing the app.
   static const _tabKey = 'myAnnouncementsTab';
   final _prefs = const PreferencesService();
+  // IDs of announcements with a Remove or Leave in progress, so a quick
+  // second tap does not open a second dialog or send a second request.
+  final _inProgress = <String>{};
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
   @override
@@ -110,45 +113,59 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
   }
 
   Future<void> _remove(Announcement a) async {
-    final confirmed = await _confirm(
-      title: 'Remove announcement?',
-      message: '"${a.courseCode} · ${a.title}" will be deleted for everyone.',
-      action: 'Remove',
-    );
-    if (!confirmed || !mounted) return;
-
-    // Read these before the await: after it the screen may be closed.
-    final provider = context.read<AnnouncementProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    // add() returns false if this announcement is already in progress.
+    if (!_inProgress.add(a.id)) return;
     try {
-      final synced = await provider.deleteAnnouncement(a.id);
-      // No setState: Firestore sends the updated list through the
-      // provider, and every screen showing it rebuilds.
-      _showMessage(
-        messenger,
-        synced ? 'Announcement removed.' : 'You seem to be offline. It will be removed for everyone once you are back online.',
+      final confirmed = await _confirm(
+        title: 'Remove announcement?',
+        message: '"${a.courseCode} · ${a.title}" will be deleted for everyone.',
+        action: 'Remove',
       );
-    } catch (e) {
-      _showMessage(messenger, friendlyErrorMessage(e));
+      if (!confirmed || !mounted) return;
+
+      // Read these before the await: after it the screen may be closed.
+      final provider = context.read<AnnouncementProvider>();
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final synced = await provider.deleteAnnouncement(a.id);
+        // No setState: Firestore sends the updated list through the
+        // provider, and every screen showing it rebuilds.
+        _showMessage(
+          messenger,
+          synced
+              ? 'Announcement removed.'
+              : 'You seem to be offline. It will be removed for everyone '
+                    'once you are back online.',
+        );
+      } catch (e) {
+        _showMessage(messenger, friendlyErrorMessage(e));
+      }
+    } finally {
+      _inProgress.remove(a.id);
     }
   }
 
   Future<void> _leave(Announcement a) async {
-    final confirmed = await _confirm(
-      title: 'Leave announcement?',
-      message: 'You will be removed from "${a.courseCode} · ${a.title}".',
-      action: 'Leave',
-    );
-    if (!confirmed || !mounted) return;
-
-    final provider = context.read<AnnouncementProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final uid = context.read<AuthProvider>().uid ?? '';
+    if (!_inProgress.add(a.id)) return;
     try {
-      await provider.leaveAnnouncement(a.id, uid);
-      _showMessage(messenger, 'You left this announcement.');
-    } catch (e) {
-      _showMessage(messenger, friendlyErrorMessage(e));
+      final confirmed = await _confirm(
+        title: 'Leave announcement?',
+        message: 'You will be removed from "${a.courseCode} · ${a.title}".',
+        action: 'Leave',
+      );
+      if (!confirmed || !mounted) return;
+
+      final provider = context.read<AnnouncementProvider>();
+      final messenger = ScaffoldMessenger.of(context);
+      final uid = context.read<AuthProvider>().uid ?? '';
+      try {
+        await provider.leaveAnnouncement(a.id, uid);
+        _showMessage(messenger, 'You left this announcement.');
+      } catch (e) {
+        _showMessage(messenger, friendlyErrorMessage(e));
+      }
+    } finally {
+      _inProgress.remove(a.id);
     }
   }
 
