@@ -27,13 +27,13 @@ class CreateAnnouncementScreen extends StatefulWidget {
 }
 
 class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
-  final _formKey = GlobalKey<FormState>();
+  var _formKey = GlobalKey<FormState>();
   final _courseCtrl = TextEditingController();
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
   final _capacityCtrl = TextEditingController();
-  final _dateKey = GlobalKey<FormFieldState<DateTime>>();
+  var _dateKey = GlobalKey<FormFieldState<DateTime>>();
 
   // The wireframe shows "Study Session" selected by default.
   AnnouncementType _type = AnnouncementType.studySession;
@@ -96,14 +96,63 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
     });
 
     if (draft != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Draft restored'),
+          action: SnackBarAction(
+            label: 'Discard',
+            onPressed: () => _discardDraft(uid),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _discardDraft(String uid) async {
+    if (!mounted ||
+        _isSaving ||
+        _isLoadingDraft ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+
+    setState(() => _isLoadingDraft = true);
+
+    try {
+      await _drafts.clear(uid);
+      if (!mounted) return;
+
+      setState(() {
+        _courseCtrl.clear();
+        _titleCtrl.clear();
+        _descCtrl.clear();
+        _locationCtrl.clear();
+        _capacityCtrl.clear();
+
+        _type = AnnouncementType.studySession;
+        _draftDate = null;
+
+        _formKey = GlobalKey<FormState>();
+        _dateKey = GlobalKey<FormFieldState<DateTime>>();
+        _isLoadingDraft = false;
+      });
+
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Draft restored')));
+          .showSnackBar(const SnackBar(content: Text('Draft discarded')));
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _isLoadingDraft = false);
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not discard draft')));
     }
   }
 
   void _saveDraft() {
     final uid = _draftUid;
-    if (uid == null || _isSaving) return;
+    if (uid == null || _isSaving || _isLoadingDraft) return;
     // The date field is not on screen for project teams, so keep its value.
     final dateField = _dateKey.currentState;
     if (dateField != null) _draftDate = dateField.value;
