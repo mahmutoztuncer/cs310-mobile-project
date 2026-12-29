@@ -63,8 +63,8 @@ Future<void> _openDetails(WidgetTester tester, Announcement a) async {
 
 void main() {
   testWidgets('A full announcement shows a disabled Full button', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     await _openDetails(
       tester,
       _announcement(
@@ -79,5 +79,18 @@ void main() {
     );
     expect(button.onPressed, isNull);
     expect(find.text('Join'), findsNothing);
+  });
+
+  testWidgets('The creator sees Edit instead of Join', (tester) async {
+    // The test user's uid is its email (see account_test_app.dart).
+    const me = 'test@sabanciuniv.edu';
+    await _openDetails(
+      tester,
+      _announcement(creatorId: me, participantIds: [me], capacity: 4),
+    );
+
+    expect(find.text('Edit announcement'), findsOneWidget);
+    expect(find.text('Join'), findsNothing);
+    expect(find.text('Leave'), findsNothing);
   });
 }
