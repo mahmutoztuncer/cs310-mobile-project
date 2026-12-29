@@ -98,6 +98,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
     if (draft != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text('Draft restored'),
           action: SnackBarAction(
             label: 'Discard',
@@ -265,6 +266,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
             const Duration(seconds: 8),
             onTimeout: () => isPending = true,
           );
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -278,6 +280,7 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
       );
       if (mounted) Navigator.pop(context);
     } catch (_) {
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not save. Please try again.')),
       );
