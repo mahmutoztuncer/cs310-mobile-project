@@ -13,6 +13,19 @@ import 'account_test_app.dart';
 // The test user's uid is its email (see account_test_app.dart).
 const _me = 'test@sabanciuniv.edu';
 
+Announcement _mine() => const Announcement(
+  id: 'a1',
+  type: AnnouncementType.projectTeam,
+  courseCode: 'CS310',
+  title: 'Demo team',
+  description: 'Looking for teammates for the term project.',
+  capacity: 4,
+  participantIds: [_me],
+  creatorId: _me,
+  creatorName: 'Test Student',
+  creatorPhotoUrl: '',
+);
+
 /// Returns a fixed list instead of reading Firestore. [deleteReachesServer]
 /// is what deleteAnnouncement reports: false means the device is offline.
 class _FakeAnnouncementService extends Fake implements AnnouncementService {
@@ -30,9 +43,9 @@ class _FakeAnnouncementService extends Fake implements AnnouncementService {
 
 /// Opens My Announcements, signed in as the test user.
 Future<void> _openMyAnnouncements(
-    WidgetTester tester,
-    _FakeAnnouncementService service,
-    ) async {
+  WidgetTester tester,
+  _FakeAnnouncementService service,
+) async {
   SharedPreferences.setMockInitialValues({});
   await tester.pumpWidget(
     MultiProvider(
@@ -52,8 +65,8 @@ Future<void> _openMyAnnouncements(
 
 void main() {
   testWidgets('An empty Created tab shows a message instead of a list', (
-      tester,
-      ) async {
+    tester,
+  ) async {
     await _openMyAnnouncements(tester, _FakeAnnouncementService([]));
 
     expect(find.text('Created (0)'), findsOneWidget);
@@ -61,5 +74,25 @@ void main() {
       find.textContaining("You haven't created any announcements yet"),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Removing while offline shows the offline message', (
+    tester,
+  ) async {
+    await _openMyAnnouncements(
+      tester,
+      _FakeAnnouncementService([_mine()], deleteReachesServer: false),
+    );
+
+    // Remove on the card opens the confirmation dialog.
+    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove announcement?'), findsOneWidget);
+
+    // Confirm in the dialog.
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('You seem to be offline'), findsOneWidget);
   });
 }
