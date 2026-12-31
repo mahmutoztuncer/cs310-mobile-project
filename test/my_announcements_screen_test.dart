@@ -35,7 +35,8 @@ class _FakeAnnouncementService extends Fake implements AnnouncementService {
   final bool deleteReachesServer;
 
   @override
-  Stream<List<Announcement>> watchAnnouncements() => Stream.value(items);
+  Stream<AnnouncementFeed> watchAnnouncements() =>
+      Stream.value((items: items, fromCache: false));
 
   @override
   Future<bool> deleteAnnouncement(String id) async => deleteReachesServer;
