@@ -11,10 +11,10 @@ void main() {
   });
 
   test('invalid saved filter falls back to All', () async {
-    SharedPreferences.setMockInitialValues({'homeFilter': 5});///fake value koyuyor
+    SharedPreferences.setMockInitialValues({'homeFilter': 5});
     expect(await FilterService().load(), isNull);
   });
 }
 
-///tests if saved filter is restored-açıp kapanınca filtre kalıyor mu
+///tests if saved filter is restored
 ///invalid saved filter falls back to "All"
