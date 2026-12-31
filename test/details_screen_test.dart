@@ -16,7 +16,8 @@ class _FakeAnnouncementService extends Fake implements AnnouncementService {
   final List<Announcement> items;
 
   @override
-  Stream<List<Announcement>> watchAnnouncements() => Stream.value(items);
+  Stream<AnnouncementFeed> watchAnnouncements() =>
+      Stream.value((items: items, fromCache: false));
 }
 
 Announcement _announcement({
