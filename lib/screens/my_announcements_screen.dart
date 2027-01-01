@@ -40,6 +40,9 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
   // IDs of announcements with a Remove or Leave in progress, so a quick
   // second tap does not open a second dialog or send a second request.
   final _inProgress = <String>{};
+  static const _offlineRemoveMessage =
+      'You seem to be offline. It will be removed for everyone '
+      'once you are back online.';
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
   @override
@@ -126,17 +129,21 @@ class _MyAnnouncementsScreenState extends State<MyAnnouncementsScreen>
       // Read these before the await: after it the screen may be closed.
       final provider = context.read<AnnouncementProvider>();
       final messenger = ScaffoldMessenger.of(context);
+      // Offline (Ceylin's isOffline flag): Firestore removes the card on
+      // the device at once and sends the delete later, so say so right
+      // away instead of waiting for the 3-second timeout.
+      final offline = provider.isOffline;
+      if (offline) _showMessage(messenger, _offlineRemoveMessage);
       try {
         final synced = await provider.deleteAnnouncement(a.id);
         // No setState: Firestore sends the updated list through the
         // provider, and every screen showing it rebuilds.
-        _showMessage(
-          messenger,
-          synced
-              ? 'Announcement removed.'
-              : 'You seem to be offline. It will be removed for everyone '
-                    'once you are back online.',
-        );
+        if (!offline) {
+          _showMessage(
+            messenger,
+            synced ? 'Announcement removed.' : _offlineRemoveMessage,
+          );
+        }
       } catch (e) {
         _showMessage(messenger, friendlyErrorMessage(e));
       }
