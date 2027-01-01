@@ -112,6 +112,10 @@ class _DetailsScreenState extends State<DetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (provider.isOffline) ...[
+                const _OfflineNote(),
+                const SizedBox(height: AppSpacing.md),
+              ],
               AnnouncementTypeTag(type: a.type),
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -316,6 +320,45 @@ class _ParticipantsSection extends StatelessWidget {
           style: AppTextStyles.caption.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
+    );
+  }
+}
+
+/// Shown while the data comes from the device cache (the provider's
+/// isOffline flag): places left may be out of date, and joining or
+/// leaving needs a connection.
+class _OfflineNote extends StatelessWidget {
+  const _OfflineNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 18,
+            color: colors.onSecondaryContainer,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'You are offline. Places left may be out of date, and '
+              'joining or leaving needs a connection.',
+              style: AppTextStyles.body.copyWith(
+                color: colors.onSecondaryContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
