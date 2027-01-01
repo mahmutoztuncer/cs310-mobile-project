@@ -10,7 +10,20 @@ CoSUtudy brings campus study sessions and course project announcements into one 
 
 ## Current development
 
-**Step 3 — Firebase data layer.** Firebase Authentication handles signup, login, session restoration, and logout. Cloud Firestore stores user profiles, announcements, and participation. Home reads announcements from Firestore, and users can create, edit, join, leave, and delete announcements according to their role.
+**Step 5 — Persistence, offline support, testing, and release preparation.**
+
+Firebase Authentication handles account registration, login, session restoration, and logout. Cloud Firestore stores user profiles, announcements, and participation.
+
+### Persistence and offline support
+
+- Local preferences preserve user settings.
+- Unfinished announcement drafts are saved locally and restored when the Create Announcement screen is reopened.
+- Users can discard restored drafts.
+- Firestore caching allows previously loaded announcements to remain visible offline.
+- The Home screen displays an offline banner when showing cached announcements.
+- Pending announcement changes can synchronize when connectivity returns.
+- Offline operations provide user feedback instead of waiting indefinitely.
+- Logout handling prevents previous account data from being exposed to another user.
 
 ## App experience
 
@@ -29,7 +42,7 @@ Study sessions also include a meeting location, date, and time. The participatio
 
 ### Requirements
 
-- **Flutter 3.47.7** (stable channel) with **Dart 3.13.5**. This is the version the team used to build and test the app.
+- **Flutter 3.50.0** (stable channel) with **Dart 3.14.0**, successfully tested during Step 5. The earlier development version was Flutter 3.47.7 with Dart 3.13.5.
 - Android Studio with an Android emulator, or a connected Android device. The team Firebase configuration targets Android.
 - Git.
 
@@ -45,7 +58,17 @@ flutter devices
 flutter run -d emulator-5554  # replace with your Android device ID
 ```
 
-New users can sign up with a Sabancı University email, full name, numeric student ID, and password. Returning users can sign in with their registered email and password. An existing Firebase session is restored when the app opens. Firebase Authentication and Cloud Firestore require an internet connection.
+New users can sign up with a Sabancı University email, full name, numeric student ID, and password. Returning users can sign in with their registered email and password. An existing Firebase session is restored when the app opens. An internet connection is required for registration, online authentication, and server synchronization. Previously loaded announcements remain available offline.
+
+### Firebase setup
+
+The application uses Firebase Authentication and Cloud Firestore.
+
+- Ensure the Android Firebase configuration file is available at `android/app/google-services.json`.
+- For a separate Firebase project, register the Android application with the matching application ID and download its configuration file.
+- Enable Email/Password authentication.
+- Create a Cloud Firestore database and deploy the project's `firestore.rules`.
+- Do not commit test account passwords or private credentials.
 
 ### Check changes
 
@@ -56,7 +79,48 @@ flutter analyze
 flutter test
 ```
 
-The tests cover form validation, authentication flows, profile editing, and a narrow dark layout.
+The automated tests cover:
+
+- Authentication and account flows
+- Announcement provider logic
+- Announcement draft persistence
+- Local preferences and filters
+- Offline state handling
+- User-friendly error messages
+- Announcement Details and My Announcements screens
+- Logout cache isolation
+- Widget layouts and validation
+
+During Step 5 testing, all 38 automated tests passed. Flutter analyze reported no errors, with informational deprecation notices.
+
+### Android release build
+
+Build a release APK:
+
+```bash
+flutter build apk --release
+```
+
+The generated APK is located at:
+
+`build/app/outputs/flutter-apk/app-release.apk`
+
+Install it on a connected Android device or emulator:
+
+```bash
+flutter install --release -d emulator-5554
+```
+
+Replace the device ID if necessary.
+
+The release APK should be attached to the final GitHub Release tagged `v1.0`.
+
+### Known limitations
+
+- New authentication requests and server synchronization require connectivity.
+- Cached announcements may be outdated while offline.
+- The current Flutter SDK reports informational deprecation notices and future Android build-tool compatibility warnings.
+- The application has been tested primarily on Android.
 
 ## Code organization
 
@@ -68,7 +132,7 @@ lib/
   routes.dart        Named routes
   models/            Announcement and user profile models
   providers/         Authentication, announcements, and theme state
-  services/          Firebase and Firestore access
+  services/          Firebase access, drafts, filters, and local preferences
   screens/           App screens and bottom-navigation shell
   utils/             Shared colors, text styles, spacing, and helpers
   widgets/           Reusable UI components
@@ -79,6 +143,8 @@ firestore.rules      Firestore access rules
 ```
 
 ## Team and responsibilities
+
+**Step 5 coordinators: Ilgın Emci and Gence Genceli.**
 
 The Step 2 coordinator is Ceylin Zeynep Yüksel. The responsibilities below follow the team's Step 2 allocation.
 
